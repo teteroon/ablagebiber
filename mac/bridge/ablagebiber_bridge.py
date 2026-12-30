@@ -23,6 +23,7 @@ import os
 import plistlib
 import re
 import shutil
+import socketserver
 import subprocess
 import sys
 import tempfile
@@ -876,6 +877,14 @@ def _change_config(**values) -> None:
     os.replace(tmp, p)
 
 
+class Server(ThreadingHTTPServer):
+    """Ohne die Namensauflösung der Standardbibliothek beim Start: Sie kann über eine Minute hängen."""
+
+    def server_bind(self) -> None:
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def main() -> None:
     if len(sys.argv) == 3 and sys.argv[1] == "ablage":
         return set_place(sys.argv[2])
@@ -892,8 +901,8 @@ def main() -> None:
     for root in bridge.roots.values():
         root.mkdir(parents=True, exist_ok=True)
     # Windows ließe sonst einen zweiten Dienst auf demselben Port zu.
-    ThreadingHTTPServer.allow_reuse_address = not WINDOWS
-    srv = ThreadingHTTPServer((cfg["host"], int(cfg["port"])), make_handler(bridge))
+    Server.allow_reuse_address = not WINDOWS
+    srv = Server((cfg["host"], int(cfg["port"])), make_handler(bridge))
     log.info("Ablagebiber-Bridge %s auf %s:%s, Wurzeln %s", VERSION, cfg["host"], cfg["port"], cfg["roots"])
     srv.serve_forever()
 

@@ -19,6 +19,7 @@
 - Die Fehlermeldung zur Ablage verschwindet, sobald sie wieder erreichbar ist. Absender ohne Namen werden abgelehnt.
 - Lokaler Ordner: Eine gerade verschwundene Datei oder ein nicht löschbarer Ordner stoppt den Durchlauf nicht mehr.
 - Google Drive: Eine Office-Umwandlung scheitert nicht mehr, wenn sich nur die Hilfskopie nicht löschen lässt.
+- Mac-Bridge: startet auch dann sofort, wenn die Namensauflösung im Netz hängt.
 
 ## 1.1.0
 - Vorschläge und abgelegte Dokumente im Panel ändern: Typ, Absender, Personen, Datum, Zeitraum, Bezeichnung und Steuer. Abgelegte Dateien ziehen um.

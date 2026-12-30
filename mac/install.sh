@@ -41,8 +41,7 @@ CONF
   sed -e "s#__PYTHON__#$PY#g" -e "s#__HOME__#$HOME#g" "$HERE/launchd/$LABEL.plist" > "$LA/$LABEL.plist"
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$LA/$LABEL.plist"
-  sleep 2
-  curl -fsS "http://127.0.0.1:8765/v1/health" && echo && echo "Bridge läuft."
+  curl -fsS --retry 20 --retry-delay 1 --retry-connrefused --max-time 5 "http://127.0.0.1:8765/v1/health" && echo && echo "Bridge läuft."
 }
 
 case "${1:-}" in
