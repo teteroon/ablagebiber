@@ -1,6 +1,7 @@
 #!/bin/bash
-# Installiert die Ablagebiber-Bridge auf einem Mac (nur für die Ablage in iCloud Drive).
+# Installiert die Ablagebiber-Bridge auf einem Mac (für die Ablage in iCloud Drive oder OneDrive).
 #   HA_IP=<Adresse von Home Assistant> ./install.sh bridge   – installieren oder aktualisieren
+#   ABLAGE=onedrive HA_IP=<Adresse> ./install.sh bridge     – Ordner der OneDrive-App statt iCloud Drive
 #   ./install.sh copy-token                                  – Token in die Zwischenablage
 #   ./install.sh uninstall                                   – Dienst entfernen
 # Das Token liegt nur im Schlüsselbund, niemals im Repo.
@@ -36,6 +37,7 @@ install_bridge() {
   "allowed_clients": ["127.0.0.1", "${HA_IP:-}"]
 }
 CONF
+  [ -z "${ABLAGE:-}" ] || "$PY" "$BR_HOME/ablagebiber_bridge.py" ablage "$ABLAGE"
   sed -e "s#__PYTHON__#$PY#g" -e "s#__HOME__#$HOME#g" "$HERE/launchd/$LABEL.plist" > "$LA/$LABEL.plist"
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$LA/$LABEL.plist"

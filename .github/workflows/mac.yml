@@ -2,7 +2,7 @@ name: Mac-Paket
 on:
   push:
     branches: [main]
-    paths: ["mac/**", ".github/workflows/mac.yml"]
+    paths: ["mac/**", "tools/release.sh", ".github/workflows/mac.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -26,18 +26,4 @@ jobs:
       - name: Release anlegen oder aktualisieren
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          V=$(sed -n 's/^version: *"\(.*\)"/\1/p' ablagebiber/config.yaml)
-          # Neuerungen dieser Version aus dem Changelog
-          awk -v v="## $V" '$0==v{on=1;next} /^## /{on=0} on' ablagebiber/CHANGELOG.md > notes.md
-          cat >> notes.md <<NOTES
-
-          Vorabversion (Beta). Mit echtem Google Drive, echten Sprachmodell-Anbietern und in einer echten
-          Home-Assistant-Installation ist sie noch nicht erprobt. Starte im Schattenmodus und halte eine Sicherung.
-
-          - App installieren: Repository https://github.com/teteroon/ablagebiber in Home Assistant hinzufügen
-          - Die DMG-Datei unten brauchst du nur für iCloud. Sie ist nicht signiert, siehe docs/ABLAGE.md
-          NOTES
-          gh release view "v$V" >/dev/null 2>&1 || \
-            gh release create "v$V" --target "$GITHUB_SHA" --prerelease --title "Ablagebiber $V (Beta)" --notes-file notes.md
-          gh release upload "v$V" dist/*.dmg --clobber
+        run: ./tools/release.sh dist/*.dmg

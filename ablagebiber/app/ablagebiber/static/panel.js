@@ -25,7 +25,7 @@ function show(id){ cur=id; ids.forEach(i=>$("#t-"+i).classList.toggle("hidden", 
 function pill(el, text, cls){ el.textContent=text; el.className="pill "+(cls||""); }
 function kpi(icon, label, value, color){ const big = typeof value === "number" || /^[\d.,]+ ?(s|%)?$/.test(String(value)); return `<div class="card kpi" style="${color?`--c:${color}`:""}"><div class="ic">${ic(icon)}</div><div><div class="lb">${label}</div><div class="v ${big?"big":""}">${big?value:esc(value)}</div></div></div>`; }
 function bars(el, rows, k, v){ const max = Math.max(1,...rows.map(r=>r[v])); el.innerHTML = rows.map(r=>`<div class="brow"><span title="${esc(r[k])}">${esc(r[k])}</span><div class="bar"><div style="width:${100*r[v]/max}%"></div></div><span class="n">${r[v]}</span></div>`).join("") || '<div class="empty">Noch keine Daten</div>'; }
-const STORAGE = {local:"Ordner", google_drive:"Google Drive", mac_bridge:"iCloud (Mac)"};
+const STORAGE = {local:"Ordner", google_drive:"Google Drive", onedrive:"OneDrive", mac_bridge:"Mac-Bridge", windows_bridge:"Windows-Bridge"};
 const OK = "#7AD8B6", WARN = "#E8C27A", ERR = "#F08A80";
 async function loadStatus(){
   st = await api("api/status");
@@ -71,9 +71,9 @@ async function loadTab(){
   if(cur==="verlauf"){ const r = await api("api/runs"); $("#runs").innerHTML = "<tr><th>Zeit</th><th>Datei</th><th>Ziel</th><th>Typ</th><th>Konf.</th><th>Dauer</th><th>Ergebnis</th><th></th></tr>" + (r.map(x=>`<tr><td>${fmt(x.ts)}</td><td><span class="cl" title="${esc(x.file)}">${pth(x.file)}</span></td><td><span class="cl" title="${esc(x.target)}">${pth(x.target)}</span></td><td>${esc(x.doc_type)}</td><td>${x.confidence!=null?Math.round(100*x.confidence)+"%":""}${x.escalated?` <span title="eskaliert" style="color:var(--warn)">↑</span>`:""}</td><td>${x.total_s?Math.round(x.total_s)+" s":""}</td><td>${outcomeTag(x.outcome)} <span class="muted">${esc({shadow:"Schatten", live:"Live"}[x.mode] ?? x.mode)}</span>${statusTag(x.status)}</td><td class="ra">${editBtn(x.doc_id, x.status)}</td></tr>`).join("") || empty(8)); }
   if(cur==="statistik"){ const s = await api("api/stats"); $("#statcards").innerHTML = [kpi("db","Gesamt",s.runs_total), kpi("check","Heute",s.runs_today), kpi("clock","Ø Dauer",Math.round(s.avg_total_s)+" s"), kpi("up","Eskalationsquote",Math.round(100*s.escalation_rate)+" %")].join(""); bars($("#byfolder"), s.by_folder, "folder","c"); bars($("#bymonth"), s.by_month.slice().reverse(), "m","c"); bars($("#topinst"), s.top_institutions, "name","doc_count"); }
   if(cur==="adressaten"){ inst = await api("api/institutions"); if(!document.activeElement?.closest?.("#inst")) renderInst(); }
-  if(cur==="werkzeuge"){ const g = st.storage === "google_drive";
-    $("#gdrive").classList.toggle("hidden", !g);
-    $("#gdstate").textContent = st.gdrive_connected ? "verbunden" : "noch nicht verbunden"; }
+  if(cur==="werkzeuge"){ for(const [box, state, kind] of [["#gdrive","#gdstate","google_drive"], ["#onedrive","#odstate","onedrive"]]){
+    $(box).classList.toggle("hidden", st.storage !== kind);
+    $(state).textContent = st.storage_connected ? "verbunden" : "noch nicht verbunden"; } }
   if(cur==="fehler"){ const r = await api("api/errors"); $("#errors").innerHTML = "<tr><th>Zeit</th><th>Datei</th><th>Art</th><th>Meldung</th></tr>" + (r.map(x=>`<tr><td>${fmt(x.ts)}</td><td><span class="cl" title="${esc(x.file)}">${pth(x.file)}</span></td><td><span class="tag err">${esc(x.error_class)}</span></td><td><span class="cl" title="${esc(x.message)}">${esc(x.message)}</span></td></tr>`).join("") || empty(4, "Keine Fehler")); }
 }
 const edits = {};  // ungespeicherte Änderungen je Adressat, überleben Refresh und Suche
@@ -97,6 +97,15 @@ async function ctl(action){ await act(()=>api("api/control", {action}), {tick:"P
 async function togglePause(){ await ctl(st.paused ? "resume" : "pause"); }
 async function gdAuth(){ await act(async()=>{ const r = await api("api/gdrive/auth", {}); const a = $("#gdlink"); a.href = r.url; a.classList.remove("hidden"); }); }
 async function gdConnect(){ await act(async()=>{ await api("api/gdrive/connect", {url:$("#gdurl").value}); $("#gdurl").value = ""; $("#gdlink").classList.add("hidden"); }, "Google Drive verbunden"); setTimeout(load, 800); }
+// OneDrive: Code anzeigen und im Hintergrund nachfragen, bis die Anmeldung bei Microsoft bestätigt ist.
+let odRun = 0;
+async function odStart(){ const run = ++odRun; $("#odbox").classList.add("hidden");
+  await act(async()=>{ const r = await api("api/onedrive/start", {});
+    $("#odcode").textContent = r.code; $("#odlink").href = r.url; $("#odbox").classList.remove("hidden");
+    try { while(run === odRun){ await new Promise(ok => setTimeout(ok, r.interval * 1000)); if(run !== odRun) return;
+      if((await api("api/onedrive/finish", {})).connected){ toast("OneDrive verbunden"); break; } } }
+    finally { if(run === odRun) $("#odbox").classList.add("hidden"); } });
+  setTimeout(load, 800); }
 async function retryFailed(){ await ctl("retry_failed"); }
 // -- Prüfen und ändern ------------------------------------------------------
 let lastReview = "";
@@ -171,7 +180,7 @@ setInterval(() => { if(!document.hidden) load(); }, 5000);
 document.addEventListener("visibilitychange", () => { if(!document.hidden) load(); });
 
 // Keine Inline-Handler (CSP script-src 'self'); Aktionen per Ereignis-Delegation.
-const ACTS = {confirmDoc, forgetRule, openEdit, closeEdit, saveEdit, undoEdit, pickFiles, runCheck, ctl, togglePause, merge, show, releaseHeld, saveInst, gdAuth, gdConnect, retryFailed};
+const ACTS = {confirmDoc, forgetRule, openEdit, closeEdit, saveEdit, undoEdit, pickFiles, runCheck, ctl, togglePause, merge, show, releaseHeld, saveInst, gdAuth, gdConnect, odStart, retryFailed};
 const num = v => (v !== undefined && /^-?\d+$/.test(v)) ? Number(v) : v;
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");

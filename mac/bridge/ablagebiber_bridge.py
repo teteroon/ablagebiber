@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Ablagebiber-Bridge für den Mac.
+"""Ablagebiber-Bridge für Mac und Windows.
 
 Enthält nur, was in der HA-App nicht laufen kann:
-- Zugriff auf iCloud Drive (Eingang, Unterlagen), inkl. ``brctl download``
+- Zugriff auf iCloud Drive oder den OneDrive-Ordner (Eingang, Unterlagen), inkl. Nachladen
 - Finder-Tags und Ablagebiber-xattrs schreiben/lesen
 - iWork-Export von Office-/iWork-Dateien nach PDF (osascript)
 
-Keine Klassifikation, keine OCR, kein LLM. Nur Standardbibliothek + ``xattr``.
-Authentifizierung per Bearer-Token (Schlüsselbund: ``ablagebiber-bridge-token``).
+Unter Windows arbeitet dieselbe Datei mit dem Ordner der OneDrive-App. Tags und Attribute
+liegen dort in einem NTFS-Nebenstrom der Datei, das Token in einer Datei im Benutzerprofil.
+Eine Office-Umwandlung gibt es unter Windows nicht.
+
+Keine Klassifikation, keine OCR, kein LLM. Nur Standardbibliothek, auf dem Mac + ``xattr``.
+Authentifizierung per Bearer-Token (Mac, Schlüsselbund: ``ablagebiber-bridge-token``).
 """
 from __future__ import annotations
 
@@ -35,15 +39,17 @@ try:
 except ImportError:  # pragma: no cover
     _xattr = None
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
+WINDOWS = os.name == "nt"
 HOME = Path.home()
 ICLOUD = HOME / "Library/Mobile Documents/com~apple~CloudDocs"
+CLOUD_STORAGE = HOME / "Library/CloudStorage"  # hier liegt der Ordner der OneDrive-App
 CONF_DIR = Path(os.environ.get("ABLAGEBIBER_BRIDGE_HOME", HOME / ".ablagebiber-bridge"))
 TAG_ATTR = "com.apple.metadata:_kMDItemUserTags"
 AB_PREFIX = "app.ablagebiber."
 SUPPORTED = {".pdf", ".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff", ".webp",
              ".pages", ".numbers", ".key", ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".ppt"}
-IGNORED_NAMES = {".DS_Store", "Icon\r"}
+IGNORED_NAMES = {".ds_store", "icon\r", "thumbs.db", "desktop.ini"}
 MAX_UPLOAD = 200 * 1024 * 1024
 # iWork-Dokumente sind Ordner-Pakete: für Ablagebiber ist ein Paket genau EIN Dokument.
 PACKAGE_EXT = {".pages", ".numbers", ".key"}
@@ -62,7 +68,7 @@ def load_config() -> dict:
         "roots": {"inbox": str(ICLOUD / "Ablagebiber/Eingang"), "unterlagen": str(ICLOUD / "Ablagebiber/Unterlagen")},
         # Nur diese Absender-IPs (zusätzlich zum Token). Leer = alle im LAN mit Token (nicht empfohlen).
         "allowed_clients": ["127.0.0.1"],
-        # Gelöschtes landet hier statt endgültig weg; außerhalb von iCloud.
+        # Gelöschtes landet hier statt endgültig weg; außerhalb der Cloud.
         "trash": str(HOME / ".ablagebiber-bridge/papierkorb"),
     }
     p = CONF_DIR / "config.json"
@@ -75,6 +81,14 @@ def load_token() -> str:
     env = os.environ.get("ABLAGEBIBER_BRIDGE_TOKEN")
     if env:
         return env
+    if WINDOWS:
+        try:
+            token = (CONF_DIR / "token").read_text(encoding="ascii").strip()
+        except (OSError, ValueError):
+            token = ""
+        if len(token) < 20:
+            raise SystemExit("Kein Bridge-Token gefunden, bitte neu installieren.")
+        return token
     try:
         out = subprocess.run(["security", "find-generic-password", "-s", "ablagebiber-bridge-token", "-w"],
                              capture_output=True, text=True, timeout=10)
@@ -129,6 +143,8 @@ def resolve(root: Path, rel: str) -> Path:
     # keine Ordner mit Unterstrich anlegen/ansprechen
     if any(p.startswith("_") for p in parts[:-1]):
         raise PathError("Unterstrich-Ordner sind nicht erlaubt")
+    if WINDOWS and (":" in rel or "\\" in rel):  # Laufwerke, Nebenströme, fremde Trenner
+        raise PathError("ungültiger Pfad")
     p = (root / rel)
     real_root = root.resolve()
     if not str(p.resolve()).startswith(str(real_root) + os.sep):
@@ -136,25 +152,97 @@ def resolve(root: Path, rel: str) -> Path:
     return p
 
 
+RESERVED = re.compile(r"(?i)(con|prn|aux|nul|com\d|lpt\d)")
+MAX_WINDOWS_PATH = 240  # Windows und viele Programme öffnen nur Pfade unter 260 Zeichen
+
+
+def target_path(root: Path, rel: str) -> Path:
+    """Zielpfad zum Anlegen. Unter Windows erlaubte Namen und eine Länge, die sich noch öffnen lässt."""
+    if not WINDOWS:
+        return resolve(root, rel)
+    parts = []
+    for part in rel.split("/"):
+        if part in ("", ".."):
+            parts.append(part)
+            continue
+        part = re.sub(r'[<>:"|?*\\\x00-\x1f]', "-", part).rstrip(" .") or "-"
+        parts.append("-" + part if RESERVED.fullmatch(part.split(".")[0]) else part)
+    p = resolve(root, "/".join(parts))
+    over = len(str(p.with_suffix(""))) + 12 - MAX_WINDOWS_PATH  # Platz für „ (n)“ und jede Endung
+    if over > 0:
+        date = re.search(r" - \d\d\.\d\d\.\d{4}$", p.stem)
+        end = date.group() if date else ""
+        head = p.stem[:len(p.stem) - len(end)]
+        if over >= len(head):
+            raise PathError("Pfad zu lang für Windows, bitte einen kürzeren Ordner wählen")
+        p = p.with_name(head[:-over].rstrip(" .") + end + p.suffix)
+    return p
+
+
+def rename(src: str, dst: Path) -> None:
+    """Fertige Datei an ihren Platz. Unter Windows halten OneDrive oder Virenscanner sie kurz fest."""
+    for attempt in range(20):
+        try:
+            return os.replace(src, dst)
+        except PermissionError:
+            if not WINDOWS or attempt == 19:
+                raise
+            time.sleep(0.25)
+
+
 def placeholder(p: Path) -> Path:
     """iCloud-Platzhalter für nicht geladene Dateien: .name.icloud"""
     return p.with_name("." + p.name + ".icloud")
 
 
+SF_DATALESS = 0x40000000  # macOS: Datei steht im Ordner, ihr Inhalt liegt nur in der Cloud
+
+
+# Windows: Inhalt wird erst beim Öffnen oder Lesen geladen (offline, recall on open, recall on data access)
+WIN_CLOUD_ONLY = 0x1000 | 0x40000 | 0x400000
+
+
+def dataless(p: Path) -> bool:
+    try:
+        if WINDOWS:
+            return bool(p.stat().st_file_attributes & WIN_CLOUD_ONLY)
+        return bool(getattr(p.stat(), "st_flags", 0) & SF_DATALESS)
+    except OSError:
+        return False
+
+
 def is_downloaded(p: Path) -> bool:
-    return p.exists() and not placeholder(p).exists()
+    return p.exists() and not placeholder(p).exists() and not dataless(p)
+
+
+def _read_through(p: Path) -> None:
+    try:
+        with open(p, "rb") as f:
+            while f.read(1 << 20):
+                pass
+    except OSError as e:
+        log.info("Nachladen von %s: %s", p, e)
+
+
+def fetch(p: Path) -> None:
+    """Nachladen anstoßen, ohne zu warten. Lesen genügt bei OneDrive und neueren iCloud-Ordnern."""
+    if WINDOWS:
+        threading.Thread(target=_read_through, args=(p,), daemon=True).start()
+        return
+    cmd = ["/bin/cat", str(p)] if dataless(p) else ["brctl", "download", str(p)]
+    try:
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:
+        log.info("Nachladen von %s: %s", p, e)
 
 
 def ensure_downloaded(p: Path, timeout: float = 60) -> bool:
-    if p.exists() and not placeholder(p).exists():
+    if is_downloaded(p):
         return True
-    try:
-        subprocess.run(["brctl", "download", str(p)], capture_output=True, timeout=15)
-    except Exception as e:
-        log.info("brctl download %s: %s", p, e)
+    fetch(p)
     end = time.time() + timeout
     while time.time() < end:
-        if p.exists() and not placeholder(p).exists():
+        if is_downloaded(p):
             return True
         time.sleep(1)
     return False
@@ -168,7 +256,27 @@ def sha256_file(p: Path) -> str:
     return h.hexdigest()
 
 
+def _stream(p: Path) -> dict[str, str]:
+    """Windows: alle Attribute einer Datei als JSON in einem Nebenstrom. Er wandert beim Umbenennen mit."""
+    try:
+        with open(f"{p}:app.ablagebiber", encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_stream(p: Path, values: dict[str, str]) -> None:
+    st = p.stat()
+    with open(f"{p}:app.ablagebiber", "w", encoding="utf-8") as f:
+        json.dump(values, f, ensure_ascii=False)
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))  # der Inhalt ist unverändert
+
+
 def get_xattr(p: Path, name: str) -> bytes | None:
+    if WINDOWS:
+        v = _stream(p).get(name)
+        return None if v is None else v.encode("utf-8")
     if _xattr is None:
         return None
     try:
@@ -178,12 +286,19 @@ def get_xattr(p: Path, name: str) -> bytes | None:
 
 
 def set_xattr(p: Path, name: str, value: bytes) -> None:
+    if WINDOWS:
+        return _write_stream(p, _stream(p) | {name: value.decode("utf-8")})
     if _xattr is None:
         raise RuntimeError("Paket xattr fehlt")
     _xattr.setxattr(str(p), name, value)
 
 
 def read_tags(p: Path) -> list[str]:
+    if WINDOWS:
+        try:
+            return [str(t) for t in json.loads(get_xattr(p, TAG_ATTR) or b"[]")]
+        except ValueError:
+            return []
     raw = get_xattr(p, TAG_ATTR)
     if not raw:
         return []
@@ -195,6 +310,10 @@ def read_tags(p: Path) -> list[str]:
 
 def write_tags(p: Path, tags: list[str]) -> list[str]:
     """Schreibt Finder-Tags (ohne Farbe; vorhandene Farben bleiben erhalten)."""
+    if WINDOWS:
+        names = [t.split("\n")[0].strip() for t in tags]
+        set_xattr(p, TAG_ATTR, json.dumps(list(dict.fromkeys(n for n in names if n)), ensure_ascii=False).encode("utf-8"))
+        return read_tags(p)
     raw = get_xattr(p, TAG_ATTR)
     existing: dict[str, str] = {}
     if raw:
@@ -220,6 +339,8 @@ def write_tags(p: Path, tags: list[str]) -> list[str]:
 
 
 def dp_xattrs(p: Path) -> dict[str, str]:
+    if WINDOWS:
+        return {k: v for k, v in _stream(p).items() if k.startswith(AB_PREFIX)}
     out = {}
     if _xattr is None:
         return out
@@ -251,7 +372,7 @@ def iter_files(root: Path, exclude: Path | None = None):
             keep.append(d)
         dirnames[:] = keep
         for fn in filenames:
-            if fn in IGNORED_NAMES:
+            if fn.lower() in IGNORED_NAMES or fn.startswith("~$"):  # „~$“: Sperrdateien von Office
                 continue
             if fn.startswith(".") and fn.endswith(".icloud"):
                 real = fn[1:-len(".icloud")]
@@ -287,15 +408,12 @@ _DL_REQUESTED: dict[str, float] = {}
 
 
 def request_download(p: Path) -> None:
-    """Download eines iCloud-Platzhalters anstoßen, ohne zu warten (höchstens alle 10 min je Datei)."""
+    """Download einer nicht geladenen Datei anstoßen, ohne zu warten (höchstens alle 10 min je Datei)."""
     key = str(p)
     if time.time() - _DL_REQUESTED.get(key, 0) < 600:
         return
     _DL_REQUESTED[key] = time.time()
-    try:
-        subprocess.Popen(["brctl", "download", key], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception as e:
-        log.info("brctl download %s: %s", p, e)
+    fetch(p)
 
 
 OFFICE_APP = {".pages": "Pages", ".docx": "Pages", ".doc": "Pages",
@@ -485,7 +603,7 @@ def make_handler(bridge: Bridge):
             roots = {k: v.is_dir() for k, v in bridge.roots.items()}
             self._json(200, {
                 "ok": all(roots.values()), "version": VERSION, "roots": roots,
-                "xattr": _xattr is not None, "time": time.time(),
+                "xattr": WINDOWS or _xattr is not None, "time": time.time(),
             })
 
         def list_files(self, q):
@@ -499,7 +617,10 @@ def make_handler(bridge: Bridge):
             for p, downloaded, package in iter_files(root, exclude):
                 if p.suffix.lower() not in SUPPORTED and root != bridge.roots.get("inbox"):
                     continue
-                rel = str(p.relative_to(root))
+                rel = p.relative_to(root).as_posix()
+                cloud_only = downloaded and not package and dataless(p)
+                if cloud_only and root == bridge.roots.get("inbox"):
+                    downloaded = False
                 item = {"path": rel, "downloaded": downloaded}
                 if not downloaded and root == bridge.roots.get("inbox"):
                     request_download(p)  # Platzhalter im Eingang nicht still liegen lassen
@@ -510,7 +631,7 @@ def make_handler(bridge: Bridge):
                         size, mtime = package_stat(p)
                         item.update(size=size, mtime=mtime)
                     else:
-                        st = (p if downloaded else placeholder(p)).stat()
+                        st = (p if downloaded or cloud_only else placeholder(p)).stat()
                         item.update(size=st.st_size if downloaded else None, mtime=st.st_mtime)
                 except OSError:
                     continue
@@ -518,7 +639,7 @@ def make_handler(bridge: Bridge):
                     item["tags"] = read_tags(p)
                     if with_meta:
                         x = dp_xattrs(p)
-                        if fill_sha and not package and not x.get(AB_PREFIX + "sha256"):
+                        if fill_sha and not package and not cloud_only and not x.get(AB_PREFIX + "sha256"):
                             # fehlende Prüfsumme lokal nachberechnen und zurückschreiben
                             try:
                                 s = sha256_file(p)
@@ -538,12 +659,12 @@ def make_handler(bridge: Bridge):
             if p.is_dir():
                 return self._err(400, "Pfad ist ein Ordner bzw. iWork-Paket; Inhalt nur über /v1/convert/office")
             if not ensure_downloaded(p):
-                return self._err(409, "iCloud-Datei noch nicht geladen")
+                return self._err(409, "Datei noch nicht geladen")
             self._send(200, p.read_bytes(), "application/octet-stream")
 
         def write_file(self, q):
             root = bridge.root(q.get("root", ""))
-            p = resolve(root, q.get("path", ""))
+            p = target_path(root, q.get("path", ""))
             if p.suffix.lower() not in SUPPORTED:
                 # in die Unterlagen nur Dokumentformate schreiben.
                 return self._err(415, "Dateiendung nicht erlaubt")
@@ -573,12 +694,12 @@ def make_handler(bridge: Bridge):
                     if want_sha and sha256_file(Path(tmp)) != want_sha:
                         # Übertragung beschädigt: temporäre Datei wird im finally entfernt.
                         return self._err(422, "Prüfsumme der empfangenen Daten weicht ab")
-                    os.replace(tmp, final)
+                    rename(tmp, final)
                 finally:
                     if os.path.exists(tmp):
                         os.unlink(tmp)
             got = read_tags(final)
-            self._json(200, {"path": str(final.relative_to(root)), "sha256": sha256_file(final),
+            self._json(200, {"path": final.relative_to(root).as_posix(), "sha256": sha256_file(final),
                              "tags": got, "tags_ok": set(tags) <= set(got)})
 
         def tags(self, body):
@@ -618,7 +739,7 @@ def make_handler(bridge: Bridge):
             if p.is_dir():
                 return self._err(400, "Ordner und iWork-Pakete werden nicht gelöscht")
             if not ensure_downloaded(p, 30):
-                return self._json(200, {"deleted": False, "reason": "Datei nicht prüfbar (iCloud)"})
+                return self._json(200, {"deleted": False, "reason": "Datei nicht prüfbar (nicht geladen)"})
             own_sha = sha256_file(p)
             if body.get("expect_sha256") and own_sha != body["expect_sha256"]:
                 return self._json(200, {"deleted": False, "reason": "Datei hat sich geändert"})
@@ -631,7 +752,7 @@ def make_handler(bridge: Bridge):
                 if not kp.is_file() and not placeholder(kp).exists():
                     return self._json(200, {"deleted": False, "reason": f"Kopie ist keine Datei: {k.get('path')}"})
                 if not ensure_downloaded(kp, 30):
-                    return self._json(200, {"deleted": False, "reason": f"Kopie nicht prüfbar (iCloud): {k.get('path')}"})
+                    return self._json(200, {"deleted": False, "reason": f"Kopie nicht prüfbar (nicht geladen): {k.get('path')}"})
                 if os.path.samefile(kp, p):
                     return self._err(400, "Kopie und Ziel sind dieselbe Datei")
                 k_sha = sha256_file(kp)
@@ -652,7 +773,7 @@ def make_handler(bridge: Bridge):
                 return self._err(400, "nur aus dem Eingang")
             dst_root = bridge.root(body.get("dst_root", "unterlagen"))
             p = resolve(src_root, body.get("path", ""))
-            dst = resolve(dst_root, body.get("dst_path", ""))
+            dst = target_path(dst_root, body.get("dst_path", ""))
             if not p.exists():
                 return self._err(404, "nicht gefunden")
             if p.is_dir() and not is_package(p):
@@ -672,7 +793,7 @@ def make_handler(bridge: Bridge):
                 if body.get("tags"):
                     write_tags(final, list(body["tags"]))
             log.info("verschoben: %s -> %s", p, final)
-            self._json(200, {"path": str(final.relative_to(dst_root)), "moved": True})
+            self._json(200, {"path": final.relative_to(dst_root).as_posix(), "moved": True})
 
         def cleanup(self, body):
             root = bridge.root(body.get("root", "inbox"))
@@ -695,12 +816,14 @@ def make_handler(bridge: Bridge):
                     (d / f).unlink(missing_ok=True)
                 try:
                     d.rmdir()
-                    removed.append(str(d.relative_to(root)))
+                    removed.append(d.relative_to(root).as_posix())
                 except OSError:
                     pass
             self._json(200, {"removed": removed})
 
         def convert(self, body):
+            if WINDOWS:
+                return self._err(415, "Office-Dateien wandelt die Windows-Bridge nicht um")
             root = bridge.root(body.get("root", ""))
             p = resolve(root, body.get("path", ""))
             if not ensure_downloaded(p):
@@ -712,17 +835,64 @@ def make_handler(bridge: Bridge):
     return H
 
 
+def onedrive_folder(base: Path | None = None) -> Path:
+    """Ordner der OneDrive-App; bei mehreren Konten das private."""
+    if WINDOWS:
+        for key in ("OneDriveConsumer", "OneDrive"):  # setzt die OneDrive-App, privates Konto zuerst
+            if os.environ.get(key) and Path(os.environ[key]).is_dir():
+                return Path(os.environ[key])
+        raise SystemExit("Kein OneDrive-Ordner gefunden. Ist OneDrive angemeldet? Danach einmal ab- und anmelden.")
+    base = base or CLOUD_STORAGE
+    found = sorted(p for p in base.glob("OneDrive*") if p.is_dir()
+                   and not re.search(r"SharedLibraries|Freigegeben", p.name)) if base.is_dir() else []
+    private = [p for p in found if p.name.startswith("OneDrive-Pers")]
+    if len(private or found) == 1:
+        return (private or found)[0]
+    if not found:
+        raise SystemExit(f"Kein OneDrive-Ordner unter {base}. Ist die OneDrive-App installiert und angemeldet?")
+    raise SystemExit("Mehrere OneDrive-Ordner gefunden, bitte einen angeben:\n" + "\n".join(map(str, found)))
+
+
+def set_place(place: str) -> None:
+    """``icloud``, ``onedrive`` oder ein Ordner: setzt Eingang und Unterlagen in config.json."""
+    if place == "icloud":
+        base = ICLOUD
+    elif place == "onedrive":
+        base = onedrive_folder()
+    else:
+        base = Path(place).expanduser()
+        if not base.is_absolute() or not base.is_dir():
+            raise SystemExit(f"Ordner nicht gefunden: {place}")
+    _change_config(roots={"inbox": str(base / "Ablagebiber/Eingang"), "unterlagen": str(base / "Ablagebiber/Unterlagen")})
+    print(f"Ablage: {base / 'Ablagebiber'}")
+
+
+def _change_config(**values) -> None:
+    p = CONF_DIR / "config.json"
+    cfg = (json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}) | values
+    CONF_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, p)
+
+
 def main() -> None:
+    if len(sys.argv) == 3 and sys.argv[1] == "ablage":
+        return set_place(sys.argv[2])
+    if len(sys.argv) == 3 and sys.argv[1] == "erlaube":
+        return _change_config(allowed_clients=["127.0.0.1", sys.argv[2]])
     CONF_DIR.mkdir(parents=True, exist_ok=True)
     (CONF_DIR / "logs").mkdir(exist_ok=True)
     os.umask(0o077)  # Logs nur für den Benutzer lesbar
     handler = RotatingFileHandler(CONF_DIR / "logs/bridge.log", maxBytes=5 * 1024 * 1024, backupCount=3)
-    logging.basicConfig(level=logging.INFO, handlers=[handler, logging.StreamHandler(sys.stderr)],
+    logging.basicConfig(level=logging.INFO, handlers=[handler] + ([logging.StreamHandler(sys.stderr)] if sys.stderr else []),
                         format="%(asctime)s %(levelname)s %(message)s")
     cfg = load_config()
     bridge = Bridge(cfg, load_token())
     for root in bridge.roots.values():
         root.mkdir(parents=True, exist_ok=True)
+    # Windows ließe sonst einen zweiten Dienst auf demselben Port zu.
+    ThreadingHTTPServer.allow_reuse_address = not WINDOWS
     srv = ThreadingHTTPServer((cfg["host"], int(cfg["port"])), make_handler(bridge))
     log.info("Ablagebiber-Bridge %s auf %s:%s, Wurzeln %s", VERSION, cfg["host"], cfg["port"], cfg["roots"])
     srv.serve_forever()

@@ -7,4 +7,5 @@ __pycache__/
 .DS_Store
 options.json
 google_token.json
+onedrive_token.json
 dist/

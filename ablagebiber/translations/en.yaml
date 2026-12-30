@@ -4,7 +4,7 @@ configuration:
     description: "shadow = suggestions only. live = documents are filed."
   storage:
     name: "Storage"
-    description: "local = folder in Home Assistant, google_drive, mac_bridge = iCloud Drive via a Mac."
+    description: "local = folder in Home Assistant, google_drive, mac_bridge = iCloud Drive or OneDrive via a Mac, windows_bridge = OneDrive via a Windows PC, onedrive = OneDrive with your own app registration."
   local_inbox:
     name: "Inbox folder (local)"
     description: "Below /share or /media."
@@ -22,9 +22,21 @@ configuration:
   gdrive_archive_folder:
     name: "Archive folder (Google Drive)"
     description: "Path below My Drive."
+  onedrive_client_id:
+    name: "OneDrive client ID"
+    description: "Only for storage onedrive: application (client) ID of your Microsoft app registration."
+  onedrive_tenant:
+    name: "Account type (OneDrive)"
+    description: "consumers = personal account. Work account: directory (tenant) ID."
+  onedrive_inbox_folder:
+    name: "Inbox folder (OneDrive)"
+    description: "Path below My files."
+  onedrive_archive_folder:
+    name: "Archive folder (OneDrive)"
+    description: "Path below My files."
   bridge_url:
-    name: "Bridge address (Mac)"
-    description: "e.g. http://<mac-ip>:8765"
+    name: "Bridge address (Mac or Windows PC)"
+    description: "e.g. http://<computer-ip>:8765"
   bridge_token:
     name: "Bridge token"
     description: "From the bridge installation."

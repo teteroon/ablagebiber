@@ -1,9 +1,9 @@
-Ablagebiber-Bridge (nur für die Ablage in iCloud Drive)
+Ablagebiber-Bridge (für die Ablage in iCloud Drive oder OneDrive)
 
 1. "Installieren.command" doppelklicken.
 2. Das Paket ist nicht von Apple signiert. macOS blockiert den ersten Start:
    Systemeinstellungen > Datenschutz & Sicherheit > ganz unten "Dennoch öffnen".
-3. IP-Adresse von Home Assistant eingeben.
+3. IP-Adresse von Home Assistant eingeben und iCloud Drive oder OneDrive wählen.
 4. Das Token liegt danach in der Zwischenablage. In der App als bridge_token einfügen.
 
 Anleitung: https://github.com/teteroon/ablagebiber/blob/main/docs/ABLAGE.md

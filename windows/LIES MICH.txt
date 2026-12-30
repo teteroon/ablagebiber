@@ -1,0 +1,13 @@
+Ablagebiber-Bridge für Windows (für die Ablage in OneDrive)
+
+1. Die ZIP-Datei vollständig entpacken (Rechtsklick > Alle extrahieren).
+2. "Installieren.cmd" doppelklicken. Das Paket ist nicht signiert. Warnt Windows:
+   "Weitere Informationen" > "Trotzdem ausführen".
+3. IP-Adresse von Home Assistant eingeben. Für die Firewall-Regel fragt Windows
+   nach Administratorrechten.
+4. Das Token liegt danach in der Zwischenablage. In der App als bridge_token einfügen.
+5. In OneDrive den Ordner "Ablagebiber" mit rechts anklicken und
+   "Immer auf diesem Gerät behalten" wählen.
+
+Anleitung: https://github.com/teteroon/ablagebiber/blob/main/docs/ABLAGE.md
+Enthält Python (https://www.python.org), Lizenz in python\LICENSE.txt.

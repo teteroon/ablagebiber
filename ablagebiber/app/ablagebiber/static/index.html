@@ -338,6 +338,10 @@
       <p class="muted">Status: <span id="gdstate">…</span>. Anmeldeseite öffnen, bestätigen, dann die komplette Adresse der folgenden (nicht ladenden) Seite hier einfügen.</p>
       <div class="row"><button class="btn" data-act="gdAuth">Anmeldung starten</button><a id="gdlink" class="btn sec hidden" target="_blank" rel="noopener">Google-Anmeldeseite öffnen</a></div>
       <div class="row"><input id="gdurl" placeholder="http://127.0.0.1:8766/?state=…&amp;code=…"><button class="btn sec" data-act="gdConnect">Verbinden</button></div></div>
+    <div class="card hidden" id="onedrive"><h3><svg class="i"><use href="#i-cloud"/></svg>OneDrive</h3>
+      <p class="muted">Status: <span id="odstate">…</span>. Anmeldung starten, die Seite von Microsoft öffnen und dort den Code eingeben. Lass diese Seite so lange offen.</p>
+      <div class="row"><button class="btn" data-act="odStart">Anmeldung starten</button></div>
+      <div class="row hidden" id="odbox"><span>Dein Code: <strong id="odcode" style="user-select:all;letter-spacing:.08em"></strong></span><a id="odlink" class="btn sec" target="_blank" rel="noopener">Microsoft-Anmeldeseite öffnen</a></div></div>
     <div class="card" style="margin-top:12px"><h3><svg class="i"><use href="#i-link"/></svg>Verbindung testen</h3>
       <p class="muted">Spricht Ablage und Sprachmodell einmal wirklich an. Dabei wird kein Dokument gesendet.</p>
       <ul class="steps" id="checks"></ul>

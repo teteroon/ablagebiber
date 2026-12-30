@@ -12,7 +12,7 @@ Ablagebiber sortiert deine Unterlagen. Du legst Scans, PDFs oder Handyfotos in e
 
 - **Texterkennung lokal** (Tesseract/OCRmyPDF). Aus Fotos werden durchsuchbare PDFs, das Original bleibt daneben liegen.
 - **Einordnung** in über 30 Dokumenttypen mit Absender, Datum, Personen und Steuer-Tag. Feste Regeln prüfen die Antwort des Sprachmodells.
-- **Ablage wahlweise** in Google Drive, in iCloud Drive (über einen Mac) oder in einem Ordner von Home Assistant.
+- **Ablage wahlweise** in Google Drive, in iCloud Drive (über einen Mac), in OneDrive (über Mac, PC oder direkt) oder in einem Ordner von Home Assistant.
 - **Eigenes Sprachmodell:** Mistral, OpenAI oder kompatible Dienste, oder lokal mit Ollama.
 - **Alles in der Konfiguration:** Personen, Ordnernamen, eigene Regeln, Modelle, Token-Grenze.
 - **Vorsichtig:** Zuerst ein Schattenmodus ohne Änderungen. Gelöscht wird nie endgültig und nur mit nachgewiesener Kopie.
@@ -38,7 +38,7 @@ Die Texterkennung läuft auf deinem Gerät. Zur Einordnung gehen **Textauszüge 
 | | |
 |---|---|
 | [Anleitung](docs/ANLEITUNG.md) | Einrichten und benutzen |
-| [Ablage einrichten](docs/ABLAGE.md) | Google Drive, Mac/iCloud, lokaler Ordner |
+| [Ablage einrichten](docs/ABLAGE.md) | Google Drive, OneDrive, Mac/iCloud, lokaler Ordner |
 | [Konfiguration](ablagebiber/DOCS.md) | alle Optionen |
 | [Architektur](docs/ARCHITEKTUR.md) | Aufbau und Verhalten bei Ausfall |
 | [Entwicklung](CONTRIBUTING.md) | Tests und Mitmachen |

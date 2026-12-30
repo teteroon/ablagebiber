@@ -244,6 +244,26 @@ def create_app(worker: Worker, peers: set[str] | None = None) -> web.Application
         worker.tick_now.set()
         return web.json_response({"ok": True})
 
+    def onedrive():
+        if worker.cfg.storage != "onedrive":
+            raise web.HTTPBadRequest(text="Als Ablage ist nicht OneDrive eingestellt")
+        return worker.storage
+
+    async def onedrive_start(_):
+        try:
+            return web.json_response(await onedrive().start_login())
+        except StorageError as e:
+            raise web.HTTPBadRequest(text=str(e))
+
+    async def onedrive_finish(_):
+        try:
+            done = await onedrive().finish_login()
+        except StorageError as e:
+            raise web.HTTPBadRequest(text=str(e))
+        if done:
+            worker.tick_now.set()
+        return web.json_response({"connected": done})
+
     r = app.router
     r.add_get("/", index)
     r.add_get("/panel.js", panel_js)
@@ -268,4 +288,6 @@ def create_app(worker: Worker, peers: set[str] | None = None) -> web.Application
     r.add_post("/api/held/release", held_release)
     r.add_post("/api/gdrive/auth", gdrive_auth_url)
     r.add_post("/api/gdrive/connect", gdrive_connect)
+    r.add_post("/api/onedrive/start", onedrive_start)
+    r.add_post("/api/onedrive/finish", onedrive_finish)
     return app
