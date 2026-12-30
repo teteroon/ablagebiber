@@ -197,7 +197,7 @@ def test_ablage_gedaechtnis_bevorzugt_belegten_arbeitgeber(tmp_path):
 
 def test_kontoauszug_personen_nur_aus_kopf(tmp_path):
     head = "Sparkasse Musterstadt Herrn Max Mustermann Hauptstr. 1 Kontoauszug 8/2025 Buchungstag Wert Vorgang "
-    rows = "\n" + "\n".join(f"Buchung {i} Überweisung Taschengeld Mia Mustermann 10,00" for i in range(80))
+    rows = "\n" + "\n".join(f"Buchung {i} Überweisung Mia Mustermann 10,00" for i in range(80))
     ans = dict(ANSWER, personen=["Max", "Mia"])
     clf = Classifier(FakeLLM(ans), Institutions(DB(tmp_path / "p.db")))
     got = asyncio.run(clf.classify([head + rows]))

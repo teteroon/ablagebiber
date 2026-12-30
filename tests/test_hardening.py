@@ -435,7 +435,7 @@ def test_e7_contract_folder_reused(tmp_path):
     idx.add("Verträge/Beispielschutz Digital GmbH/Police.pdf", {})
     assert reuse_contract_folder("Verträge/Beispielschutz Digital", "Beispielschutz Digital", idx, pipe.inst) \
         == "Verträge/Beispielschutz Digital GmbH"
-    assert reuse_contract_folder("Verträge/Allianz", "Allianz", idx, pipe.inst) == "Verträge/Allianz"
+    assert reuse_contract_folder("Verträge/Musterstrom", "Musterstrom", idx, pipe.inst) == "Verträge/Musterstrom"
 
 
 @needs_tess
@@ -500,32 +500,32 @@ def test_dateiname_beeinflusst_einordnung_nicht(tmp_path):
 
 def test_typregeln_bescheid_und_beendigung():
     from ablagebiber.classifier import type_rules
-    assert type_rules("Bescheid", "Auskunft aus dem Register. Bitte reichen Sie Unterlagen nach.")[0] == "Behoerdenschreiben"
+    assert type_rules("Bescheid", "Auskunft aus dem Fundbüro. Bitte bringen Sie einen Ausweis mit.")[0] == "Behoerdenschreiben"
     assert type_rules("Bescheid", "Gegen diesen Bescheid kann Widerspruch eingelegt werden.")[0] == "Bescheid"
-    assert type_rules("Bescheid", "Familienkasse Nord, Kindergeld")[0] == "Bescheid"
-    assert type_rules("Versicherungsnachtrag", "Hiermit bestätigen wir die Beendigung Ihres Vertrags.")[0] == \
+    assert type_rules("Bescheid", "Jobcenter Musterland, Merkblatt")[0] == "Bescheid"
+    assert type_rules("Versicherungsnachtrag", "Wir bestätigen die Aufhebung Ihres Tarifs.")[0] == \
         "Kuendigungsbestaetigung"
-    assert type_rules("Versicherungsnachtrag", "Beitragsanpassung. Sie haben ein Sonderkündigungsrecht.")[0] == \
+    assert type_rules("Versicherungsnachtrag", "Neuer Tarif ab Mai. Es besteht ein Sonderkündigungsrecht.")[0] == \
         "Versicherungsnachtrag"
 
 
 def test_formularstand_ist_kein_monatsbeleg():
     from ablagebiber.extract import find_months
-    assert (2013, 9) not in find_months("Formular S123 Stand 09/2013")
+    assert (2013, 9) not in find_months("Vordruck X77 Stand 09/2013")
     assert (2016, 8) in find_months("Musterdorf, im August 2016")
 
 
 def test_beitragsrechnung_bleibt_beim_versicherer():
     from ablagebiber.classifier import type_rules
-    t = "Muster Versicherung AG. Beitragsrechnung 2024 für Ihre Hausratversicherung."
+    t = "Muster Versicherung AG. Beitragsrechnung 2024 für Ihre Fahrradversicherung."
     assert type_rules("Rechnung", t)[0] == "Versicherungsnachtrag"
-    assert type_rules("Rechnung", "Elektro Müller, Rechnung Nr. 5")[0] == "Rechnung"
+    assert type_rules("Rechnung", "Gärtnerei Beispiel, Rechnung Nr. 5")[0] == "Rechnung"
 
 
 def test_nicht_dokument_an_seitengroesse():
     from ablagebiber.extract import looks_like_non_document
-    txt = "Table 1 Values 12 12 12 13 13 14 " * 4
-    assert looks_like_non_document(txt, [(38.0, 54.0)])
+    txt = "Skala A Werte 5 6 7 8 9 10 11 " * 4
+    assert looks_like_non_document(txt, [(40.0, 50.0)])
     assert not looks_like_non_document(txt, [(226.0, 600.0)])  # Kassenbon
     assert looks_like_non_document("  ", None)
 
@@ -534,7 +534,7 @@ def test_runde3_regeln():
     from ablagebiber.classifier import _is_service_provider, steuer_from_text
     assert _is_service_provider("Minijob-Zentrale", "Lohnschein")
     assert not _is_service_provider("Minijob-Zentrale", "Behoerdenschreiben")
-    assert steuer_from_text("Kontoauszug", "Jahreskontoauszug Bausparvertrag. Steuerbescheinigung 2023")
+    assert steuer_from_text("Kontoauszug", "Jahreskontoauszug Tagesgeld. Steuerbescheinigung 2023")
     assert not steuer_from_text("Lohnschein", "Die Lohnsteuerbescheinigung erhalten Sie im Februar")
     assert not steuer_from_text("Kontoauszug", "Ihre Lohnsteuerbescheinigung")
 
@@ -542,34 +542,34 @@ def test_runde3_regeln():
 def test_steuer_hausregeln():
     from ablagebiber.classifier import steuer_from_text
     assert steuer_from_text("Wertpapier", "Dividendengutschrift")
-    assert steuer_from_text("Bescheid", "Familienkasse Nord. Bescheid über Kindergeld")
+    assert steuer_from_text("Bescheid", "Familienkasse Musterland. Bescheid Nr. 1")
     assert steuer_from_text("Versicherungsnachtrag", "Muster Kfz-Versicherung Beitragsrechnung 2024")
-    assert not steuer_from_text("Versicherungsnachtrag", "Hausrat Beitragsrechnung 2024")
-    assert steuer_from_text("Befund", "Zahnarztpraxis. Rechnung nach GOZ. Rechnungsbetrag 987,65 EUR")
-    assert not steuer_from_text("Befund", "Laborbefund Blutbild unauffällig")
+    assert not steuer_from_text("Versicherungsnachtrag", "Fahrrad Beitragsrechnung 2024")
+    assert steuer_from_text("Befund", "Praxis am Park. Rechnung. Rechnungsbetrag 45,00 EUR")
+    assert not steuer_from_text("Befund", "Befund Sehtest")
 
 
 def test_runde4_regeln():
     from ablagebiber.classifier import type_rules
     from ablagebiber.extract import repair_ocr, statement_date
     from datetime import date
-    assert repair_ocr("Betrag EUR 22.08.20 13 Miete") == "Betrag EUR 22.08.2013 Miete"
+    assert repair_ocr("Betrag EUR 22.08.20 13 Blumen") == "Betrag EUR 22.08.2013 Blumen"
     assert repair_ocr("vom 1 9.08.2013 bis") == "vom 19.08.2013 bis"
     assert repair_ocr("am 22.08.20 um 13,57 EUR") == "am 22.08.20 um 13,57 EUR"
     assert statement_date("Sparkasse Kontoauszug vom 23.08.2013 Seite 1") == date(2013, 8, 23)
-    assert type_rules("Behoerdenschreiben", "Rechtsanwälte Müller & Partner, Ihr Zeichen")[0] == "Persoenliches"
-    assert type_rules("Bescheid", "Ev.-Luth. Kirchgemeinde Musterdorf")[0] == "Sonstiges"
-    assert type_rules("Schulungsunterlagen", "Urkunde für die Teilnahme")[0] == "Persoenliches"
-    assert type_rules("Befund", "Anamnesebogen Praxis Dr. X")[0] == "Arztbrief"
+    assert type_rules("Behoerdenschreiben", "Rechtsanwältin Beispiel, Terminzusage")[0] == "Persoenliches"
+    assert type_rules("Bescheid", "Pfarramt Musterdorf, Einladung")[0] == "Sonstiges"
+    assert type_rules("Schulungsunterlagen", "Urkunde Kartoffellauf")[0] == "Persoenliches"
+    assert type_rules("Befund", "Aufnahmebogen Klinik am See")[0] == "Arztbrief"
 
 
 def test_runde5_regeln():
     from ablagebiber.classifier import steuer_from_text, type_rules
     from ablagebiber.extract import repair_ocr
-    assert repair_ocr("--- 09.09.20\xa0 19 Miete") == "--- 09.09.2019 Miete"
-    assert type_rules("Rechnung", "Zahnarztpraxis Dr. med. dent. X, Rechnung nach GOZ")[0] == "Befund"
-    assert type_rules("Rechnung", "Elektro Müller, Rechnung")[0] == "Rechnung"
-    assert not steuer_from_text("Behoerdenschreiben", "Amtsgericht. Beschluss Kostenfestsetzung. " + "x " * 300 + "Kindergeld wird angerechnet")
+    assert repair_ocr("--- 09.09.20\xa0 19 Blumen") == "--- 09.09.2019 Blumen"
+    assert type_rules("Rechnung", "Praxis am Park, Rechnung Sehtest")[0] == "Befund"
+    assert type_rules("Rechnung", "Gärtnerei Beispiel, Rechnung")[0] == "Rechnung"
+    assert not steuer_from_text("Behoerdenschreiben", "Stadt Musterdorf. Bescheid Marktstand. " + "x " * 300 + "Faltblatt Kindergeld liegt aus")
     assert steuer_from_text("Behoerdenschreiben", "An das Finanzamt Musterstadt, Antrag")
 
 
@@ -577,42 +577,42 @@ def test_runde6_regeln():
     from ablagebiber.classifier import type_rules
     from ablagebiber.extract import repair_ocr
     assert repair_ocr("22.08.20\n13 26.09.") == "22.08.2013 26.09."
-    assert type_rules("Mahnung", "Sparkasse Musterstadt. Rücklastschrift Versicherungsbeitrag Allianz Versicherung")[0] == "Mahnung"
-    assert type_rules("Schulungsunterlagen", "Heilmittelverordnung Physiotherapie")[0] == "Rezept"
+    assert type_rules("Mahnung", "Sparkasse Musterdorf. Rücklastschrift Versicherungsbeitrag Muster Versicherung")[0] == "Mahnung"
+    assert type_rules("Schulungsunterlagen", "Heilmittelverordnung Massage")[0] == "Rezept"
 
 
 def test_runde7_regeln():
     from ablagebiber.classifier import steuer_from_text, type_rules
-    assert type_rules("Schulungsunterlagen", "Name, Vorname des Versicherten Kostenträgerkennung ... Vertragsarzt Muster 64")[0] == "Rezept"
-    assert type_rules("Persoenliches", "Fragebogen Selbstauskunft. Sehr geehrte/r Patient/in, Ihre Rehabilitationsmaßnahme")[0] == "Arztbrief"
-    assert type_rules("Persoenliches", "Selbstauskunft für den Mietvertrag")[0] == "Persoenliches"
-    assert type_rules("Befund", "Praxis. Sehr geehrte Frau Kollegin, wir berichten über unsere Patientin")[0] == "Arztbrief"
-    assert type_rules("Behoerdenschreiben", "Antrag auf Befreiung von der Rentenversicherungspflicht SGB VI")[0] == "Sozialversicherung"
-    assert type_rules("Behoerdenschreiben", "Muster GmbH. Ihr Antrag auf Elternzeit. Geschäftsführer: X, HRB 123")[0] == "Persoenliches"
+    assert type_rules("Schulungsunterlagen", "Kassenvordruck Muster 99, Stempel Vertragsarzt")[0] == "Rezept"
+    assert type_rules("Persoenliches", "Fragebogen für Patienten der Klinik am See")[0] == "Arztbrief"
+    assert type_rules("Persoenliches", "Fragebogen zum Straßenfest")[0] == "Persoenliches"
+    assert type_rules("Befund", "Klinik am See. Liebe Kollegen, wir berichten über Herrn Beispiel")[0] == "Arztbrief"
+    assert type_rules("Behoerdenschreiben", "Antrag auf einen neuen Sozialversicherungsausweis")[0] == "Sozialversicherung"
+    assert type_rules("Behoerdenschreiben", "Muster GmbH. Ihr Urlaub im Mai. Geschäftsführer: X, HRB 123")[0] == "Persoenliches"
     assert steuer_from_text("Steuererklaerung", "Gewinn - und Verlustrechnung 01.01.2013 - 31.12.2013")
-    assert not steuer_from_text("Befund", "Kieferorthopädie Praxis. Kostenaufstellung des Behandlungsplans. Rechnung vierteljährlich")
+    assert not steuer_from_text("Befund", "Apotheke am Park. Kostenvoranschlag Lesebrille. Rechnung folgt")
 
 
 def test_arzt_kostenplan_zu_gesundheit():
     from ablagebiber.classifier import type_rules
-    assert type_rules("Rechnung", "Kieferorthopädische Praxis. Kostenaufstellung des Behandlungsplans")[0] == "Befund"
+    assert type_rules("Rechnung", "Praxis am Park. Kostenvoranschlag Lesebrille")[0] == "Befund"
 
 
 def test_riester_steuer():
     from ablagebiber.classifier import steuer_from_text
-    assert steuer_from_text("Versicherungsvertrag", "Antrag auf Abschluss eines Riester-Rentenvertrags")
+    assert steuer_from_text("Versicherungsvertrag", "Muster Versicherung, Riester-Tarif Beispiel")
 
 
 def test_abrechnungsstelle_und_online_dienst():
     from ablagebiber.classifier import _is_service_provider
-    assert _is_service_provider("PVS Nord", "Befund")
+    assert _is_service_provider("PVS Muster", "Befund")
     assert _is_service_provider("MusterFaktura GmbH", "Befund")
     assert not _is_service_provider("Zahnarztpraxis Dr. Muster", "Befund")
 
 
 def test_praxis_aus_text():
     from ablagebiber.classifier import _praxis_aus_text
-    t = "ZAB Zahnärztliche Abrechnungsgesellschaft mbH\nfür Ihre Behandlung\nZahnarztpraxis Dr. Muster\nHauptstr. 1"
+    t = "Zahnarzt-Abrechnung Beispiel GmbH\nim Auftrag von\nZahnarztpraxis Dr. Muster\nHauptstr. 1"
     assert _praxis_aus_text(t) == "Zahnarztpraxis Dr. Muster"
 
 
@@ -632,31 +632,31 @@ def test_datum_runde_t():
     assert repair_ocr("Befunddatum: 09.082013") == "Befunddatum: 09.08.2013"
     assert repair_ocr("Konto 1234.2019") == "Konto 1234.2019"
     assert repair_ocr("Bezüge für August 2 01 3") == "Bezüge für August 2013"
-    assert statement_date("Saldo der Vorabrechnung vom 18.08.2022\nKreditkartenabrechnung vom 18.09.2022") == date(2022, 9, 18)
+    assert statement_date("Offener Betrag aus Abrechnung vom 18.08.2022\nKreditkartenabrechnung vom 18.09.2022") == date(2022, 9, 18)
     assert date(2009, 9, 9) in extract("Max, geborcn am 09.09.2009\nDatum 26.08.2013").bad_dates
 
 
 def test_datum_runde_u():
     from datetime import date
     from ablagebiber.extract import find_dates
-    assert find_dates("Bereitstellungszinsen ab dem 01.12.2013\nNeustadt, 29.08.2013")[1] == date(2013, 8, 29)
+    assert find_dates("Neue Öffnungszeiten ab dem 01.12.2013\nNeustadt, 29.08.2013")[1] == date(2013, 8, 29)
     assert find_dates("Bestätigung vom 12.09.2013\nMusterstadt, den 24.09.2013")[1] == date(2013, 9, 24)
-    assert find_dates("eb. am: 09.09.2009\nDatum: 27.08.2013")[1] == date(2013, 8, 27)
+    assert find_dates("gb. am: 09.09.2009\nDatum: 27.08.2013")[1] == date(2013, 8, 27)
     assert find_dates("Rechnung vom 28.08.2013\nBetrag 9.876,00, 25.09.2013")[1] == date(2013, 8, 28)
 
 
 def test_depot_erwaehnt_steuerbescheinigung_nicht_steuerrelevant():
     from ablagebiber.classifier import steuer_from_text
-    assert not steuer_from_text("Depot", "Depotauszug zum 30.09.2013\n" + "x" * 800 + "\nIhre Jahressteuerbescheinigung folgt.")
+    assert not steuer_from_text("Depot", "Depotauszug zum 30.09.2013\n" + "x" * 800 + "\nDie Jahressteuerbescheinigung kommt im Mai.")
 
 
 def test_datum_runde_v():
     from datetime import date
     from ablagebiber.extract import extract
-    e = extract("Voraussichtlicher Übergabetermin 30.08.2013\nAltstadt, 22.08.2013")
+    e = extract("Übergabetermin Gartenhaus 30.08.2013\nAltstadt, 22.08.2013")
     assert e.ortsdatum == date(2013, 8, 22) and date(2013, 8, 30) in e.bad_dates
     assert extract("Versicherungsablauf: 30.09.2016\nAusgestellt in Musterstadt am 21. August 2013").ortsdatum == date(2013, 8, 21)
-    assert date(1980, 1, 1) in extract("Gburtsdatum: 01.01.1980").bad_dates
+    assert date(1980, 1, 1) in extract("Geburtsdtum: 01.01.1980").bad_dates
     assert date(2013, 9, 26) in extract("Rückgabe bis zum 26.09.2013").bad_dates
 
 
@@ -684,11 +684,11 @@ def test_datum_bildrueckfall_nimmt_nur_ausstellung_und_kein_geburtsdatum(monkeyp
 def test_datum_runde_w():
     from datetime import date
     from ablagebiber.extract import extract, statement_date
-    e = extract("Bedingungen Kraftfahrzeuge (Stand 09/2012).\n\nAltstadt, 22.08.2013")
+    e = extract("Bedingungen Gartenmöbel (Stand 09/2012).\n\nAltstadt, 22.08.2013")
     assert e.ortsdatum == date(2013, 8, 22) and not e.bad_dates
-    assert extract("(VHB, Stand 09/2012).\n\nAusgestellt in Musterstadt am 21. August 2013").ortsdatum == date(2013, 8, 21)
+    assert extract("(ABC, Stand 09/2012).\n\nAusgestellt in Musterstadt am 21. August 2013").ortsdatum == date(2013, 8, 21)
     assert date(2013, 8, 20) in extract("Erstzulassung 20.08.2013").bad_dates
-    assert extract("Merkblatt (ESIS) vom 26.08.2013").label_vom
+    assert extract("Merkblatt (Muster) vom 26.08.2013").label_vom
     assert statement_date("Kontoauszug 9/2013\n26.09. Lastschrift Kreditkartenabrechnung vom 23.09.2013") is None
 
 
@@ -700,69 +700,69 @@ def test_buchungszeile_mit_datum_ist_kein_auszugskopf():
 def test_steuer_riester_nur_eigenes_dokument_und_angehaengte_bescheinigung():
     from ablagebiber.classifier import steuer_from_text
     assert not steuer_from_text("Kontoauszug", "Kontoauszug 9/2013\n26.09. Lastschrift Riester-Beitrag 98,76")
-    assert not steuer_from_text("Behoerdenschreiben", "Stadt Musterdorf\nIhre Anfrage zur Altersvorsorgezulage")
-    assert steuer_from_text("Versicherungsvertrag", "Riester-Rentenversicherung\nVertragsübersicht")
+    assert not steuer_from_text("Behoerdenschreiben", "Stadt Musterdorf\nVortrag Altersvorsorgezulage")
+    assert steuer_from_text("Versicherungsvertrag", "Riester-Tarif Beispiel\nÜbersicht")
     assert steuer_from_text("Kontoauszug", "Kontoauszug 9/2013\n" + "x\n" * 400 + "Jahressteuerbescheinigung 2013\nKapitalerträge")
-    assert not steuer_from_text("Depot", "Depotauszug\n" + "x" * 800 + "\nIhre Jahressteuerbescheinigung folgt.")
+    assert not steuer_from_text("Depot", "Depotauszug\n" + "x" * 800 + "\nDie Jahressteuerbescheinigung kommt im Mai.")
 
 
 def test_bildrueckfall_schliesst_vom_und_unbeschriftete_textdaten_aus():
     from datetime import date
     from ablagebiber.extract import extract
-    e = extract("Wir beziehen uns auf unser Gespräch vom 24.09.2025.\nSatzung vom 29.08.2013")
+    e = extract("Danke für das Telefonat vom 24.09.2025.\nPreisliste vom 29.08.2013")
     assert e.vom_dates == {date(2025, 9, 24), date(2013, 8, 29)}
 
 
 def test_rentenauskunft_braucht_beleg_im_kopf():
     from ablagebiber.classifier import type_rules
-    assert type_rules("Rentenauskunft", "Stadt Neustadt\nIhre Anfrage zur Zulage")[0] == "Behoerdenschreiben"
+    assert type_rules("Rentenauskunft", "Stadt Neustadt\nIhre Frage zum Parkplatz")[0] == "Behoerdenschreiben"
     assert type_rules("Rentenauskunft", "Deutsche Rentenversicherung\nRenteninformation 2020")[0] == "Rentenauskunft"
 
 
 def test_gemeinsame_vertraege_und_generischer_absender():
     from ablagebiber.classifier import Classifier, Classification, _absender_generisch
     clf = Classifier.__new__(Classifier)
-    c = Classification(doc_type="Darlehensvertrag", folder="Verträge", institution="Sparkasse", institution_raw=None,
+    c = Classification(doc_type="Depot", folder="Depot", institution="Sparkasse", institution_raw=None,
                        doc_date=None, periode=None, kurzname=None, personen=["Erika"], steuer=False, confidence=0.9,
                        reason="", model="m")
-    clf._personen_gemeinsam("Darlehensvertrag\nDarlehensnehmer: Max Mustermann und Erika Mustermann", c)
+    clf._personen_gemeinsam("Depotauszug\nGemeinschaftsdepot: Max Mustermann und Erika Mustermann", c)
     assert c.personen == ["Max", "Erika"] and "personen_gemeinsam" in c.issues
     c2 = Classification(doc_type="Kontoauszug", folder="Kontoauszüge", institution="Sparkasse", institution_raw=None,
                         doc_date=None, periode=None, kurzname=None, personen=["Erika"], steuer=False, confidence=0.9,
                         reason="", model="m")
     clf._personen_gemeinsam("Kontoinhaber Erika Mustermann\n" + "x\n" * 200 + "Überweisung Max", c2)
     assert c2.personen == ["Erika"]
-    assert _absender_generisch("Facharzt für Kinder- und Jugendmedizin", "Rezept")
+    assert _absender_generisch("Facharzt für Augenheilkunde", "Rezept")
     assert _absender_generisch("AOK Nord", "Rezept") and not _absender_generisch("AOK Nord", "Krankenkasse")
     assert not _absender_generisch("Dr. med. Winter", "Rezept")
 
 
 def test_runde_y_absender_personen_steuer():
     from ablagebiber.classifier import Classifier, Classification, _absender_generisch, steuer_from_text
-    for n in ("Tätigkeitsschwerpunkt Parodontologie", "Kfz-Melsterbetrieb", "Kfz-Reparatur · Karosserie",
-              "Meisterwerkstatt für Fahrräder", "Hcrrn Max Mustermann", "Vermieterin"):
+    for n in ("Tätigkeitsschwerpunkt Sehtest", "Kfz-Fochbetrieb", "Reifen · Felgen",
+              "Meisterwerkstatt für Uhren", "Herrm Max Mustermann", "Vermieterin"):
         assert _absender_generisch(n, "Rechnung"), n
-    assert _absender_generisch("KK plus", "Befund") and _absender_generisch("Techniker Krankenkasse", "Lohnschein")
+    assert _absender_generisch("KK Muster", "Befund") and _absender_generisch("Muster Ersatzkasse", "Lohnschein")
     assert not _absender_generisch("Autohaus Muster GmbH", "Rechnung")
     clf = Classifier.__new__(Classifier)
     c = Classification(doc_type="Versicherungsvertrag", folder="Verträge", institution="X", institution_raw=None,
                        doc_date=None, periode=None, kurzname=None, personen=["Max", "Erika"], steuer=False,
                        confidence=0.9, reason="", model="m")
-    clf._personen_nebenrolle("Versicherungsnehmer Max Mustermann\nBezugsberechtigt im Todesfall: Erika Mustermann", c)
+    clf._personen_nebenrolle("Versicherungsnehmer Max Mustermann\nNotfallkontakt: Erika Mustermann", c)
     assert c.personen == ["Max"]
 
 
 def test_runde_z_gemeinsam_und_nebenrolle():
     from ablagebiber.classifier import Classifier, Classification, _ist_gemeinsam, _absender_generisch
     assert not _ist_gemeinsam("kontoinhaberin: erika mustermann\nkontovollmacht: max mustermann")
-    assert _ist_gemeinsam("darlehensnehmer 1: max mustermann")
+    assert _ist_gemeinsam("mitantragsteller: max mustermann")
     assert _ist_gemeinsam("kontoinhaber: max und erika mustermann")
-    assert _absender_generisch("Hausärztliche Versorgung", "Befund")
+    assert _absender_generisch("Hausärztlicher Notdienst", "Befund")
     clf = Classifier.__new__(Classifier)
     c = Classification(doc_type="Versicherungsvertrag", folder="Verträge", institution="X", institution_raw=None,
                        doc_date=None, periode=None, kurzname=None, personen=["Max", "Erika"], steuer=False,
                        confidence=0.9, reason="", model="m")
-    clf._personen_nebenrolle("Versicherungsnehmerin und Halterin: Erika Mustermann\nBezugsrecht im Todesfall: Ehemann Max", c)
+    clf._personen_nebenrolle("Versicherungsnehmerin: Erika Mustermann\nWeiterer Fahrer: Max", c)
     assert c.personen == ["Erika"]
 
 
@@ -772,7 +772,7 @@ def test_nebenrolle_nicht_bei_familienmitversicherung():
     c = Classification(doc_type="Versicherungsvertrag", folder="Verträge", institution="X", institution_raw=None,
                        doc_date=None, periode=None, kurzname=None, personen=["Max", "Erika", "Ben"], steuer=False,
                        confidence=0.9, reason="", model="m")
-    clf._personen_nebenrolle("Versicherungsnehmer Max Mustermann\nMitversicherte Personen: Lebenspartnerin Erika, Sohn Ben", c)
+    clf._personen_nebenrolle("Versicherungsnehmer Max Mustermann\nMitversichert im Familientarif: Erika, Ben", c)
     assert c.personen == ["Max", "Erika", "Ben"]
 
 
