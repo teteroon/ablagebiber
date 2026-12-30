@@ -40,7 +40,7 @@ try:
 except ImportError:  # pragma: no cover
     _xattr = None
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 WINDOWS = os.name == "nt"
 HOME = Path.home()
 ICLOUD = HOME / "Library/Mobile Documents/com~apple~CloudDocs"

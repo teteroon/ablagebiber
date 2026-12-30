@@ -35,7 +35,7 @@ from . import dedup, household, taxonomy
 from .ha import HA
 
 log = logging.getLogger(__name__)
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 MAX_ATTEMPTS = 5  # danach bleibt die Datei liegen, bis sie im Panel freigegeben wird
 MAX_CRASHES = 2
 

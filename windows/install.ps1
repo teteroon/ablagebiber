@@ -87,8 +87,8 @@ if (-not (Test-Path $Autostart)) { New-Item -Path $Autostart -Force | Out-Null }
 New-ItemProperty -Force -Path $Autostart -Name $Regel -Value "`"$Python`" `"$Skript`"" | Out-Null
 Start-Process $Python -ArgumentList "`"$Skript`""
 $ok = $false
-foreach ($i in 1..20) {
-  Start-Sleep -Milliseconds 500
+foreach ($i in 1..60) {
+  Start-Sleep -Seconds 1
   try { $ok = (Invoke-RestMethod "http://127.0.0.1:8765/v1/health" -TimeoutSec 2).ok; if ($ok) { break } } catch { }
 }
 if (-not $ok) { throw "Die Bridge antwortet nicht. Protokoll: $Ziel\logs\bridge.log" }

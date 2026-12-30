@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+- Windows-Bridge: Sie startet auch in Netzen sofort, in denen die Namensauflösung hängt. Bisher meldete der Installer dort „Die Bridge antwortet nicht“. Er wartet jetzt außerdem bis zu einer Minute auf den Start.
+- Zum Aktualisieren das neue Windows-Paket entpacken und **Installieren.cmd** noch einmal starten. Token und Ordner bleiben. An der App in Home Assistant und an der Mac-Bridge ändert sich nichts.
+
 ## 1.2.0
 - Neue Ablage: OneDrive. Mit einem Mac oder Windows-PC, der immer an ist, reicht dein normales Microsoft-Konto. Die Schritte stehen in der Anleitung „Ablage einrichten“.
 - Neu: Windows-Bridge (`storage: windows_bridge`) für den OneDrive-Ordner auf einem Windows-PC, mit Installationspaket. Office-Dateien wandelt sie nicht um.
