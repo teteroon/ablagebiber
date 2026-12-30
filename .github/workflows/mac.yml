@@ -28,6 +28,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(sed -n 's/^version: *"\(.*\)"/\1/p' ablagebiber/config.yaml)
-          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Ablagebiber $V" \
-            --notes "Mac-Bridge als DMG (nur für die Ablage in iCloud Drive). Nicht signiert: siehe docs/ABLAGE.md."
+          cat > notes.md <<NOTES
+          Erste Vorabversion (Beta). Mit echtem Google Drive, echten Sprachmodell-Anbietern und in einer echten
+          Home-Assistant-Installation ist sie noch nicht erprobt. Starte im Schattenmodus und halte eine Sicherung.
+
+          - Sortiert Scans, PDFs und Fotos per Texterkennung und Sprachmodell (Mistral, OpenAI-kompatibel, Ollama)
+          - Ablage in Google Drive, iCloud Drive (über einen Mac) oder einem Ordner von Home Assistant
+          - App installieren: Repository https://github.com/teteroon/ablagebiber in Home Assistant hinzufügen
+          - Die DMG-Datei unten brauchst du nur für iCloud. Sie ist nicht signiert, siehe docs/ABLAGE.md
+          NOTES
+          gh release view "v$V" >/dev/null 2>&1 || \
+            gh release create "v$V" --target "$GITHUB_SHA" --prerelease --title "Ablagebiber $V (Beta)" --notes-file notes.md
           gh release upload "v$V" dist/*.dmg --clobber
