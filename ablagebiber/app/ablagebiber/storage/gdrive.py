@@ -387,4 +387,7 @@ class GoogleDriveStorage:
         try:
             return await self._call("GET", f"{self.api}/files/{copy['id']}/export", raw=True, params=pdf)
         finally:
-            await self._call("DELETE", f"{self.api}/files/{copy['id']}", raw=True)  # eigene Hilfskopie
+            try:
+                await self._call("DELETE", f"{self.api}/files/{copy['id']}", raw=True)  # eigene Hilfskopie
+            except (StorageError, aiohttp.ClientError, asyncio.TimeoutError) as e:
+                log.warning("Hilfskopie „%s“ in Google Drive nicht gelöscht: %s", CONVERT_COPY, type(e).__name__)

@@ -33,7 +33,7 @@ _IBAN = re.compile(r"\bDE\d{2}(?:\s?\d{4}){4}\s?\d{2}\b")
 _AMOUNT = re.compile(r"(?<![\d.,])(\d{1,3}(?:\.\d{3})*,\d{2})\s?(?:€|EUR)|(?:€|EUR)\s?(\d{1,3}(?:\.\d{3})*,\d{2})")
 _DATE_LABEL = re.compile(r"(datum|vom|ausgestellt|rechnungsdatum|bescheiddatum|erstellt am|den)\s*[:.,]?\s*$", re.I)
 # Ortsdatum am Zeilenanfang: „Musterstadt, 29.08.2013“, „Bad Beispiel, den 21.08.2013“,
-# „Ausgestellt in Musterstadt am 11. April 2019“.
+# „Ausgestellt in Musterstadt am 9. September 2019“.
 _ORTSDATUM = re.compile(r"(?:(?:^|\n)[ \t]*[A-ZÄÖÜ][a-zäöüß]+(?:[-. ][A-ZÄÖÜ]?[a-zäöüß.]+){0,2},[ \t]*(?:den[ \t]*)?"
                         r"|[Aa]usgestellt in [A-ZÄÖÜ][\w.\- ]{1,30} am[ \t]*)\Z")
 # Umgebungen, in denen ein Datum NICHT das Dokumentdatum ist:
@@ -51,8 +51,8 @@ _PERIOD = re.compile(r"(\d{1,2}\.\d{1,2}\.\d{4})\s*(?:-|–|bis(?: zum)?)\s*(\d{
 
 
 def repair_ocr(text: str) -> str:
-    """Von der Texterkennung getrennte Ziffern wieder zusammensetzen: „16.05.20 17“ → „16.05.2017“,
-    „1 7.05.2018“ → „17.05.2018“."""
+    """Von der Texterkennung getrennte Ziffern wieder zusammensetzen: „09.09.20 19“ → „09.09.2019“,
+    „1 9.09.2019“ → „19.09.2019“."""
     if "ocr_ziffern" in RULES_OFF:
         return text
     text = _SPLIT_DAY.sub(r"\1\2", _SPLIT_YEAR.sub(r"\1\2\3", text))
@@ -62,7 +62,7 @@ def repair_ocr(text: str) -> str:
     return _MONTH_YEAR_SPLIT.sub(lambda m: m.group(1) + " " + re.sub(r"\s", "", m.group(2)), text)
 
 
-# Fehlender Punkt nach einer Beschriftung: „Datum: 05.042022“, „vom 1505.2017“.
+# Fehlender Punkt nach einer Beschriftung: „Datum: 09.092019“, „vom 0909.2019“.
 _LBL = r"((?:datum|vom|den|am|ausgestellt|stand)\b[^\n\d]{0,15})"
 _NO_DOT_1 = re.compile(_LBL + r"(\d{2})\.(\d{2})((?:19|20)\d{2})(?!\d)", re.I)
 _NO_DOT_2 = re.compile(_LBL + r"(\d{2})(\d{2})\.((?:19|20)\d{2})(?!\d)", re.I)
@@ -100,7 +100,7 @@ _STATEMENT_DATE = re.compile(r"(kontoauszug|auszug|kontoabschluss|rechnungsabsch
 
 
 def statement_date(head: str) -> date | None:
-    """Datum aus „Kontoauszug vom 27.04.2018“ im Kopf eines Auszugs."""
+    """Datum aus „Kontoauszug vom 09.09.2019“ im Kopf eines Auszugs."""
     if "auszug_vom" in RULES_OFF:
         return None
     for m in _STATEMENT_DATE.finditer(head):
@@ -127,7 +127,7 @@ def looks_like_non_document(text: str, page_sizes: list[tuple[float, float]] | N
     return bool(page_sizes) and all(max(w, h) < 300 for w, h in page_sizes)
 
 
-# OCR bricht das Jahr gelegentlich um: „17.02.202⏎3“.
+# OCR bricht das Jahr gelegentlich um: „09.09.201⏎9“.
 _BROKEN_YEAR = re.compile(r"(?<!\d)(\d{1,2}\.\d{1,2}\.\d{3})[ \t]*\n[ \t]*(\d)(?!\d)")
 
 # Schlüsselwörter -> Typ. Nur Hinweise, die Entscheidung trifft das Modell.
@@ -232,7 +232,7 @@ def _mkdate(y: int, m: int, d: int) -> date | None:
 def _ctx_before(text: str, start: int) -> str:
     """Text vor einem Datum, höchstens 50 Zeichen und nur bis zum vorigen Datum. Steht vor dem Datum
     in derselben Zeile schon Text, zählt nur diese Zeile (Zeilenanfang bleibt als ⏎ erhalten), damit
-    „(Stand 03/2018)⏎Musterstadt, 16.05.2017“ nicht als Formularstand gilt."""
+    „(Stand 03/2018)⏎Musterstadt, 09.09.2019“ nicht als Formularstand gilt."""
     before = text[max(0, start - 50):start]
     cut = 0
     for rx in (_DATE_NUM, _DATE_SEP, _DATE_YMD_SLASH, _DATE_ISO):
@@ -286,6 +286,9 @@ def find_dates(text: str, bad: set | None = None, ort: list | None = None, vom: 
         dt = _mkdate(int(m.group(1)), int(m.group(2)), int(m.group(3)))
         if dt:
             found.append((m.start(), dt))
+            if _DATE_BAD_CTX.search(_ctx_before(text, m.start())):
+                seen_bad.add(dt)
+                continue
             good.add(dt)
     for m in _DATE_TXT.finditer(text):
         dt = _mkdate(int(m.group(3)), MONATE[m.group(2).lower().rstrip(".")], int(m.group(1)))

@@ -27,7 +27,7 @@ from .classifier import Classifier, PROMPT_VERSION
 from .config import DATA_DIR, Config
 from .db import DB
 from .desk import Desk
-from .documents import OK, OPEN, Documents
+from .documents import CORRECTED, OK, OPEN, Documents
 from .institutions import Institutions
 from .llm import LLM, LLMError, TokenBudget
 from .pipeline import DUP_TAG, REVIEW_TAG, X_META, X_PHASH, X_SHA, Index, Pipeline, place
@@ -35,7 +35,7 @@ from . import dedup, household, taxonomy
 from .ha import HA
 
 log = logging.getLogger(__name__)
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 MAX_ATTEMPTS = 5  # danach bleibt die Datei liegen, bis sie im Panel freigegeben wird
 MAX_CRASHES = 2
 
@@ -74,6 +74,7 @@ class Worker:
         self.mqtt = None
         self._sizes: dict[str, tuple[int, float]] = {}
         self._attempts: dict[str, tuple[int, float]] = {}
+        self._llm_waits: dict[str, tuple[int, float]] = {}  # Ausfälle des Modells, zählen nicht als Fehlversuch
         self._shadow_seen: set[str] = set(db.meta_get("shadow_seen", []))
         self._placeholder_since: dict[str, float] = {}
         self.last_error = ""
@@ -189,7 +190,7 @@ class Worker:
             self.db.error("", "Verbindung", error)
         if error or not self.llm_ok or not self.storage_ok:
             self.last_error = error or self.last_error
-        elif self._llm_checked and time.time() - self._llm_checked < 1:
+        else:
             self.last_error = ""
         return self.storage_ok
 
@@ -245,19 +246,26 @@ class Worker:
             self.db.wal_end(sha)
 
     def _stable(self, f: dict) -> bool:
-        """Datei gilt als stabil, wenn Größe in zwei Ticks gleich und mtime > 20 s alt ist."""
+        """Datei gilt als stabil, wenn Größe in zwei Ticks gleich und mtime > 20 s alt ist.
+
+        Liegt mtime deutlich in der Zukunft (falsche Uhr im Scanner), entscheidet nur die Größe."""
         key, size = f["path"], f.get("size", 0)
         prev = self._sizes.get(key)
         self._sizes[key] = (size, time.time())
-        return bool(prev and prev[0] == size and time.time() - f.get("mtime", 0) > 20 and f.get("downloaded", True))
+        age = time.time() - f.get("mtime", 0)
+        return bool(prev and prev[0] == size and (age > 20 or age < -300) and f.get("downloaded", True))
 
     def _backoff_ok(self, path: str) -> bool:
-        n, last = self._attempts.get(path, (0, 0))
-        return time.time() - last > min(3600, 60 * (2 ** n)) if n else True
+        for waits in (self._attempts, self._llm_waits):
+            n, last = waits.get(path, (0, 0))
+            if n and time.time() - last <= min(3600, 60 * (2 ** n)):
+                return False
+        return True
 
-    def _bump_attempt(self, path: str) -> int:
-        n = self._attempts.get(path, (0, 0))[0] + 1
-        self._attempts[path] = (n, time.time())
+    @staticmethod
+    def _bump(waits: dict[str, tuple[int, float]], path: str) -> int:
+        n = waits.get(path, (0, 0))[0] + 1
+        waits[path] = (n, time.time())
         return n
 
     async def _phase_inbox(self) -> bool:
@@ -286,9 +294,10 @@ class Worker:
                 out = await self.pipe.process(f)
                 if out.outcome in ("retry", "kept"):
                     # Zähler erst hier erhöhen (nicht vorher zurücksetzen), damit der Backoff wächst.
-                    self._give_up(f, self._bump_attempt(f["path"]), out.detail)
+                    self._give_up(f, self._bump(self._attempts, f["path"]), out.detail)
                 else:
                     self._attempts.pop(f["path"], None)
+                self._llm_waits.pop(f["path"], None)
                 if out.outcome != "retry":
                     self._remember(out.__dict__)
                     if not self.cfg.live:
@@ -314,12 +323,13 @@ class Worker:
                 log.debug("%s -> %s %s %s", f["path"], out.outcome, out.target or "", out.detail)
             except Exception as e:
                 # Jede Datei einzeln abfangen: eine defekte Datei blockiert nie den ganzen Eingang.
-                n = self._bump_attempt(f["path"])
+                llm_down = isinstance(e, LLMError)
+                n = self._bump(self._llm_waits if llm_down else self._attempts, f["path"])
                 self.db.error(f["path"], type(e).__name__, str(e))
                 log.warning("Fehler bei einem Dokument (Versuch %s): %s", n, type(e).__name__,
                             exc_info=not isinstance(e, (LLMError, StorageError, OSError)))
                 log.debug("Fehler bei %s: %s", f["path"], e)
-                if isinstance(e, LLMError):
+                if llm_down:
                     self._llm_checked = 0.0  # Ausfall des Modells zählt nicht gegen die Datei
                 else:
                     self.index.built_at = 0  # ein Teil der Ablage kann geschrieben sein
@@ -407,12 +417,16 @@ class Worker:
             if meta.get("pipeline") != "ablagebiber" or meta.get("bestaetigt"):
                 # Nur selbst abgelegte Dokumente anfassen, nie von Hand abgelegte oder im Panel bestätigte.
                 continue
+            known = self.docs.by_key(meta.get("source_sha256"))
+            if known and known["status"] in (OK, CORRECTED):
+                continue  # „Prüfen“ von Hand entfernt: gilt als bestätigt
             if time.time() - last < cooldown:
                 continue
             basis = f"{PROMPT_VERSION}/{self.cfg.llm_model}"
             tries = meta.get("reprocess_count", 0) if meta.get("reprocess_basis") == basis else 0
             if tries >= 2:
                 continue
+            before = meta
             meta = dict(meta, reprocess_count=tries + 1, reprocess_basis=basis)
             done += 1
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -423,8 +437,7 @@ class Worker:
                 clf = await self.clf.classify(texts, await asyncio.to_thread(ocr.page_sizes, data), pdf=data)
                 new_meta = dict(meta, reprocessed_at=now)
                 if clf.doc_type == "Sonstiges":
-                    await self.storage.set_xattrs("unterlagen", path, {X_META: json.dumps(new_meta, ensure_ascii=False)})
-                    e["meta"] = json.dumps(new_meta, ensure_ascii=False)
+                    await self._save_reprocess(path, e, new_meta)
                     continue
                 new_meta.update(doc_type=clf.doc_type, konfidenz=clf.confidence, model_used=clf.model,
                                 personen=clf.personen)
@@ -434,11 +447,10 @@ class Worker:
                 if e.get("phash"):
                     xattrs[X_PHASH] = e["phash"]
                 async with self.file_lock:
-                    if self.index.files.get(path) is not e or "bestaetigt" in (e.get("meta") or ""):
-                        continue  # inzwischen im Panel bearbeitet
+                    if self._touched(path, e):
+                        continue
                     target = place(clf, self.index, self.inst)
                     final = await self.refile(path, target, data, tags, xattrs, expect=e.get("sha256"))
-                known = self.docs.by_key(meta.get("source_sha256"))
                 doc_id = None
                 if known:
                     doc_id = self.docs.record(
@@ -449,13 +461,28 @@ class Worker:
                                 "doc_id": doc_id})
             except Exception as ex:
                 self.db.error(path, "SonstigesReprocess", str(ex))
+                if isinstance(ex, LLMError):
+                    # Ausfall des Modells: Der Versuch zählt nicht, die Wartezeit gilt trotzdem.
+                    meta = before
+                    self._llm_checked = 0.0
                 # Cooldown auch bei Fehlern setzen (best effort), damit dieselbe Datei nicht jeden Tick drankommt.
                 try:
-                    failed_meta = json.dumps(dict(meta, reprocessed_at=now), ensure_ascii=False)
-                    await self.storage.set_xattrs("unterlagen", path, {X_META: failed_meta})
-                    e["meta"] = failed_meta
+                    await self._save_reprocess(path, e, dict(meta, reprocessed_at=now))
                 except Exception as ex2:
                     log.debug("reprocessed_at für %s nicht gesetzt: %s", path, ex2)
+
+    def _touched(self, path: str, e: dict) -> bool:
+        """Wurde die Datei inzwischen im Panel bestätigt, umgezogen oder zurückgenommen? Nur mit ``file_lock``."""
+        return self.index.files.get(path) is not e or "bestaetigt" in (e.get("meta") or "")
+
+    async def _save_reprocess(self, path: str, e: dict, meta: dict) -> None:
+        """Versuch vermerken, ohne eine zwischenzeitliche Bestätigung zu überschreiben."""
+        async with self.file_lock:
+            if self._touched(path, e):
+                return
+            text = json.dumps(meta, ensure_ascii=False)
+            await self.storage.set_xattrs("unterlagen", path, {X_META: text})
+            e["meta"] = text
 
     async def refile(self, path: str, target: str, data: bytes, tags: list[str], xattrs: dict[str, str],
                      expect: str | None = None) -> str:
@@ -599,6 +626,18 @@ class Worker:
     def recheck(self) -> None:
         """Sprachmodell beim nächsten Durchlauf neu prüfen, statt auf den Ablauf der Frist zu warten."""
         self._llm_checked = 0.0
+        self.tick_now.set()
+
+    async def retry_failed(self) -> None:
+        """Nicht verarbeitbare Dateien im Eingang erneut versuchen."""
+        tag = self.cfg.unprocessable_tag
+        for f in await self.storage.list("inbox", with_meta=False):
+            if tag in (f.get("tags") or []):
+                await self.storage.tags("inbox", f["path"], remove=[tag])
+        # Im Schattenmodus gibt es kein Tag, dort sind sie nur als gesehen vermerkt.
+        failed = {r["file"] for r in self.db.q("SELECT DISTINCT file FROM runs WHERE outcome='unprocessable'")}
+        self._shadow_seen = {k for k in self._shadow_seen if k.rsplit("|", 1)[0] not in failed}
+        self.db.meta_set("shadow_seen", sorted(self._shadow_seen))
         self.tick_now.set()
 
     def set_paused(self, value: bool) -> None:

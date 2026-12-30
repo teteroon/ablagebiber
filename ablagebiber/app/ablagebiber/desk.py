@@ -142,6 +142,8 @@ class Desk:
         if not name:
             return None
         inst = self.w.inst
+        if name in inst.names():
+            return name
         key, wrong_name = norm(name), inst.exact(wrong) or wrong
         for it in inst.items:
             if norm(it["name"]) != key:
@@ -186,9 +188,9 @@ class Desk:
             raise DeskError("Dieses Dokument ist schon abgelegt. Im Schattenmodus ändert der Ablagebiber daran nichts.")
 
     async def confirm(self, doc_id) -> dict:
-        d = self._get(doc_id)
-        self._writable(d)
         async with self.w.file_lock:
+            d = self._get(doc_id)  # erst mit der Sperre: vorher kann es zurückgenommen worden sein
+            self._writable(d)
             path = self.locate(d) if self._filed(d) else None
             if path:
                 await self.w.storage.tags("unterlagen", path, remove=[REVIEW_TAG, DUP_TAG])
@@ -209,11 +211,11 @@ class Desk:
 
     async def correct(self, doc_id, raw: dict, learn: bool = True) -> dict:
         """Werte übernehmen, abgelegte Datei umziehen und auf Wunsch eine Regel lernen."""
-        d = self._get(doc_id)
         v = clean_fields(raw)
-        self._writable(d)
-        before = d["data"].get("institution")
         async with self.w.file_lock:
+            d = self._get(doc_id)
+            self._writable(d)
+            before = d["data"].get("institution")
             path = self._need_path(d) if self._filed(d) else None
             v["institution"] = self._sender(v["institution"], before, commit=False)
             target = self._target(d, v, path)
@@ -263,12 +265,12 @@ class Desk:
 
         Fotos und Office-Dateien kommen als Original zurück. Bei PDFs ist es die abgelegte, durchsuchbare
         Fassung; das ursprüngliche PDF liegt weiter im Papierkorb."""
-        d = self._get(doc_id)
-        self._writable(d)
-        if not self.view(d)["can_undo"]:
-            raise DeskError("Das lässt sich hier nicht zurücknehmen. Bitte die Datei von Hand verschieben.")
         st = self.w.storage
         async with self.w.file_lock:
+            d = self._get(doc_id)
+            self._writable(d)
+            if not self.view(d)["can_undo"]:
+                raise DeskError("Das lässt sich hier nicht zurücknehmen. Bitte die Datei von Hand verschieben.")
             pdf_path = self._need_path(d)
             pdf = await st.read("unterlagen", pdf_path)
             pdf_sha = dedup.sha256(pdf)

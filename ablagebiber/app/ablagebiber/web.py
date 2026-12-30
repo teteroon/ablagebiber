@@ -88,27 +88,33 @@ def create_app(worker: Worker, peers: set[str] | None = None) -> web.Application
         body = await req.json()
         try:
             _save_institution(body)
-        except (ValueError, KeyError, sqlite3.IntegrityError) as e:
+        except (ValueError, KeyError, TypeError, AttributeError, sqlite3.IntegrityError) as e:
             raise web.HTTPBadRequest(text=f"Nicht gespeichert (Name doppelt oder leer?): {type(e).__name__}")
         worker.inst.reload()
         return web.json_response({"ok": True})
 
     def _save_institution(body):
+        name = body["name"].strip()
+        if not name:
+            raise ValueError("Name fehlt")
         if body.get("id"):
             old = next((i["name"] for i in worker.inst.items if i["id"] == int(body["id"])), None)
-            worker.db.institution_update(int(body["id"]), body["name"].strip(),
+            worker.db.institution_update(int(body["id"]), name,
                                          [a.strip() for a in body.get("aliases", []) if a.strip()],
                                          [r.strip() for r in body.get("roles", []) if r.strip()])
             if old:
-                worker.docs.rename_sender(old, body["name"].strip())
+                worker.docs.rename_sender(old, name)
         else:
-            worker.db.institution_upsert(body["name"].strip(), body.get("aliases", []), body.get("roles", []),
+            worker.db.institution_upsert(name, body.get("aliases", []), body.get("roles", []),
                                          source="manual")
 
     async def institution_merge(req):
         body = await req.json()
         try:
-            worker.db.institution_merge(int(body["keep"]), int(body["drop"]))
+            keep, drop = int(body["keep"]), int(body["drop"])
+            names = {i["id"]: i["name"] for i in worker.db.institutions()}
+            worker.db.institution_merge(keep, drop)
+            worker.docs.rename_sender(names[drop], names[keep])
         except (ValueError, KeyError, TypeError, sqlite3.IntegrityError):
             raise web.HTTPBadRequest(text="Zusammenführen nicht möglich, bitte die IDs prüfen")
         worker.inst.reload()
@@ -207,11 +213,10 @@ def create_app(worker: Worker, peers: set[str] | None = None) -> web.Application
         elif action == "tick":
             worker.tick_now.set()
         elif action == "retry_failed":
-            tag = worker.cfg.unprocessable_tag
-            for f in await worker.storage.list("inbox", with_meta=False):
-                if tag in (f.get("tags") or []):
-                    await worker.storage.tags("inbox", f["path"], remove=[tag])
-            worker.tick_now.set()
+            try:
+                await worker.retry_failed()
+            except (RuntimeError, OSError, ClientError, asyncio.TimeoutError) as e:
+                raise web.HTTPBadGateway(text=(str(e) or "Zeitüberschreitung")[:200])
         elif action == "reindex":
             worker.index.built_at = 0
             worker.tick_now.set()

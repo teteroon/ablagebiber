@@ -566,7 +566,7 @@ def test_runde4_regeln():
 def test_runde5_regeln():
     from ablagebiber.classifier import steuer_from_text, type_rules
     from ablagebiber.extract import repair_ocr
-    assert repair_ocr("--- 16.05.20\xa0 17 Miete") == "--- 16.05.2017 Miete"
+    assert repair_ocr("--- 09.09.20\xa0 19 Miete") == "--- 09.09.2019 Miete"
     assert type_rules("Rechnung", "Zahnarztpraxis Dr. med. dent. X, Rechnung nach GOZ")[0] == "Befund"
     assert type_rules("Rechnung", "Elektro Müller, Rechnung")[0] == "Rechnung"
     assert not steuer_from_text("Behoerdenschreiben", "Amtsgericht. Beschluss Kostenfestsetzung. " + "x " * 300 + "Kindergeld wird angerechnet")

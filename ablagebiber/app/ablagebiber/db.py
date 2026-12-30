@@ -210,7 +210,8 @@ class DB:
     # -- stats -----------------------------------------------------------
     def stats(self, days: int = 30) -> dict:
         since = time.time() - days * 86400
-        today = time.time() - (time.time() % 86400)
+        now = time.localtime(time.time())
+        today = time.mktime((now.tm_year, now.tm_mon, now.tm_mday, 0, 0, 0, 0, 0, -1))  # Mitternacht in Ortszeit
         return {
             "runs_total": self.q("SELECT COUNT(*) c FROM runs WHERE outcome IN ('sorted','proposed')")[0]["c"],
             "runs_today": self.q("SELECT COUNT(*) c FROM runs WHERE ts>=? AND outcome IN ('sorted','proposed')", (today,))[0]["c"],
@@ -218,7 +219,7 @@ class DB:
             "by_folder": [dict(r) for r in self.q(
                 "SELECT folder, COUNT(*) c FROM runs WHERE ts>=? AND folder IS NOT NULL GROUP BY folder ORDER BY c DESC", (since,))],
             "by_month": [dict(r) for r in self.q(
-                "SELECT strftime('%Y-%m', ts, 'unixepoch') m, COUNT(*) c FROM runs WHERE outcome IN ('sorted','proposed') GROUP BY m ORDER BY m DESC LIMIT 12")],
+                "SELECT strftime('%Y-%m', ts, 'unixepoch', 'localtime') m, COUNT(*) c FROM runs WHERE outcome IN ('sorted','proposed') GROUP BY m ORDER BY m DESC LIMIT 12")],
             "top_institutions": [dict(r) for r in self.q(
                 "SELECT name, doc_count FROM institutions ORDER BY doc_count DESC LIMIT 10")],
             "avg_total_s": (self.q("SELECT AVG(total_s) a FROM runs WHERE ts>=?", (since,))[0]["a"] or 0),
