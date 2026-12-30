@@ -1,10 +1,12 @@
 # Changelog
 
 ## 1.2.0
-- Neue Ablage: OneDrive (`storage: onedrive`), für private Konten und für Firmenkonten. Noch nicht mit einem echten Konto erprobt.
-- Anmeldung im Panel unter „Werkzeuge“: Seite von Microsoft öffnen, Code eingeben, fertig. Du brauchst dafür eine eigene, kostenlose App-Registrierung bei Microsoft, die Schritte stehen in der Anleitung „Ablage einrichten“.
-- Word-, Excel- und PowerPoint-Dateien wandelt OneDrive in PDF um. Gelöschtes landet im Papierkorb von OneDrive.
-- Tags speichert die App bei OneDrive intern, in OneDrive selbst siehst du sie nicht.
+- Neue Ablage: OneDrive. Mit einem Mac oder Windows-PC, der immer an ist, reicht dein normales Microsoft-Konto. Die Schritte stehen in der Anleitung „Ablage einrichten“.
+- Neu: Windows-Bridge (`storage: windows_bridge`) für den OneDrive-Ordner auf einem Windows-PC, mit Installationspaket. Office-Dateien wandelt sie nicht um.
+- Mac-Bridge: Bei der Installation wählst du iCloud Drive oder OneDrive.
+- Direkte Verbindung ohne Computer (`storage: onedrive`): Anmeldung per Code im Panel. Dafür brauchst du eine eigene App-Registrierung bei Microsoft.
+- Mac-Bridge: Dateien, deren Inhalt nur in der Cloud liegt, lädt sie im Eingang erst nach. In der Ablage lädt sie sie nicht mehr nur für die Prüfsumme herunter.
+- Noch nicht erprobt: keiner dieser Wege lief bisher mit einem echten OneDrive. Die Windows-Bridge ist auf einem Windows-Testrechner ohne OneDrive geprüft.
 
 ## 1.1.1
 - „Sonstiges“: Eine Bestätigung geht nicht mehr verloren, wenn gleichzeitig ein neuer Versuch läuft. Wer das Tag „Prüfen“ von Hand entfernt, bestätigt damit auch hier.

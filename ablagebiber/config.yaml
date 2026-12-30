@@ -53,7 +53,7 @@ options:
   log_level: INFO
 schema:
   mode: list(shadow|live)
-  storage: list(local|google_drive|onedrive|mac_bridge)
+  storage: list(local|google_drive|onedrive|mac_bridge|windows_bridge)
   local_inbox: str
   local_archive: str
   gdrive_client_id: str?

@@ -14,14 +14,14 @@ Sortiert Dokumente aus einem Eingangsordner in deine Ablage.
 
 | Option | Bedeutung |
 |---|---|
-| `storage` | `local`, `google_drive`, `onedrive` oder `mac_bridge` |
+| `storage` | `local`, `google_drive`, `mac_bridge` (iCloud Drive oder OneDrive über einen Mac), `windows_bridge` (OneDrive über einen Windows-PC) oder `onedrive` (direkt, mit eigener App-Registrierung) |
 | `local_inbox`, `local_archive` | Nur `local`: Ordner unter `/share` oder `/media` |
 | `gdrive_client_id`, `gdrive_client_secret` | Nur `google_drive`: eigener OAuth-Client. Danach im Panel unter „Werkzeuge“ verbinden. |
 | `gdrive_inbox_folder`, `gdrive_archive_folder` | Ordnerpfade ab „Meine Ablage“, werden angelegt |
 | `onedrive_client_id` | Nur `onedrive`: Anwendungs-ID deiner App-Registrierung. Danach im Panel unter „Werkzeuge“ verbinden. |
 | `onedrive_tenant` | `consumers` für private Konten, bei Firmenkonten die Verzeichnis-ID |
 | `onedrive_inbox_folder`, `onedrive_archive_folder` | Ordnerpfade ab „Meine Dateien“, werden angelegt |
-| `bridge_url`, `bridge_token` | Nur `mac_bridge`: Adresse und Token der Bridge auf dem Mac |
+| `bridge_url`, `bridge_token` | Nur `mac_bridge` und `windows_bridge`: Adresse und Token der Bridge auf dem Rechner |
 
 ## Sprachmodell
 
@@ -80,7 +80,7 @@ household:
 - **Steuer:** für die Steuererklärung relevant.
 - **Nicht verarbeitbar:** defekt, verschlüsselt oder leer. Im Panel „Erneut versuchen“.
 
-Bei Google Drive stehen die Tags in der Dateibeschreibung, auf dem Mac sind es Finder-Tags. Beim lokalen Ordner und bei OneDrive speichert die App sie intern; „Prüfen“ und Duplikate siehst du dann im Panel unter „Prüfen“.
+Bei Google Drive stehen die Tags in der Dateibeschreibung, auf dem Mac sind es Finder-Tags. Beim lokalen Ordner, bei `onedrive` und bei `windows_bridge` siehst du sie dort nicht; „Prüfen“ und Duplikate siehst du dann im Panel unter „Prüfen“.
 
 ## Gut zu wissen
 

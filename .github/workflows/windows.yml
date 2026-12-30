@@ -1,0 +1,70 @@
+name: Windows-Paket
+on:
+  push:
+    branches: [main]
+    paths: ["windows/**", "mac/bridge/**", "tools/release.sh", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["windows/**", "mac/bridge/**", "tests/test_bridge*.py", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paket:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pytest aiohttp rapidfuzz
+      - name: Bridge auf echtem Windows testen
+        run: python -m pytest -q tests/test_bridge.py tests/test_bridge_windows.py
+      - name: Paket bauen
+        run: ./windows/build_zip.ps1
+      - name: Paket installieren, benutzen und entfernen
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:OneDriveConsumer = "$env:RUNNER_TEMP\OneDrive Test"
+          New-Item -ItemType Directory $env:OneDriveConsumer | Out-Null
+          Expand-Archive (Get-Item dist\*.zip).FullName "$env:RUNNER_TEMP\paket"
+          $i = (Get-ChildItem -Recurse "$env:RUNNER_TEMP\paket" -Filter install.ps1).FullName
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $i -HaIp 192.0.2.10
+          if ($LASTEXITCODE) { throw "Installation fehlgeschlagen" }
+          $t = Get-Content "$env:USERPROFILE\.ablagebiber-bridge\token"
+          $h = Invoke-RestMethod http://127.0.0.1:8765/v1/health -Headers @{Authorization = "Bearer $t"}
+          if (-not ($h.ok -and $h.roots.inbox)) { throw "Bridge nicht bereit" }
+          if (-not (Test-Path "$env:OneDriveConsumer\Ablagebiber\Eingang")) { throw "Ordner fehlt" }
+          $r = Get-NetFirewallRule -DisplayName Ablagebiber-Bridge | Get-NetFirewallAddressFilter
+          if ($r.RemoteAddress -ne "192.0.2.10") { throw "Firewall: $($r.RemoteAddress)" }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $i -HaIp 192.0.2.11   # aktualisieren
+          if ($LASTEXITCODE) { throw "Aktualisierung fehlgeschlagen" }
+          if ((Get-Content "$env:USERPROFILE\.ablagebiber-bridge\token") -ne $t) { throw "Token geändert" }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File $i -Entfernen
+          if ($LASTEXITCODE) { throw "Entfernen fehlgeschlagen" }
+          if (Get-NetFirewallRule -DisplayName Ablagebiber-Bridge -ErrorAction SilentlyContinue) { throw "Regel noch da" }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-paket
+          path: dist/*.zip
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: paket
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-paket
+          path: dist
+      - name: Release anlegen oder aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/release.sh dist/*.zip

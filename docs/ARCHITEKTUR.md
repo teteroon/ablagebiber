@@ -6,7 +6,7 @@ Home Assistant (App Ablagebiber)
      │          │
      │          └── Classifier ── LLM (Mistral · OpenAI-kompatibel · Ollama)
      │
-     ├── Ablage ── lokaler Ordner · Google Drive · OneDrive · Mac-Bridge (iCloud)
+     ├── Ablage ── lokaler Ordner · Google Drive · OneDrive · Bridge auf Mac (iCloud, OneDrive) oder Windows (OneDrive)
      └── Panel (Ingress) · MQTT/REST-Sensoren
 ```
 
@@ -21,7 +21,7 @@ Home Assistant (App Ablagebiber)
 | `documents.py` | Stand je Dokument, gelernte Regeln |
 | `desk.py` | Eingriffe im Panel: bestätigen, ändern, zurücknehmen, hochladen |
 | `institutions.py`, `memory.py` | bekannte Absender, Lernen aus der Ablage |
-| `storage/` | die vier Ablagen |
+| `storage/` | die Ablagen |
 
 ## Sicherheitsregeln
 
@@ -39,4 +39,4 @@ Home Assistant (App Ablagebiber)
 | Ablage nicht erreichbar | Durchlauf wird übersprungen, nach 15 Minuten Meldung |
 | Modell nicht erreichbar oder Token-Grenze | Dokumente bleiben im Eingang |
 | Eine Datei macht Fehler | die übrigen werden weiter verarbeitet, die Datei mit wachsendem Abstand erneut |
-| Datei noch nicht geladen (iCloud) | nächster Durchlauf, nach einer Stunde Meldung |
+| Datei noch nicht geladen (iCloud, OneDrive über Bridge) | nächster Durchlauf, nach einer Stunde Meldung |

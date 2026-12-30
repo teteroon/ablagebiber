@@ -25,7 +25,7 @@ function show(id){ cur=id; ids.forEach(i=>$("#t-"+i).classList.toggle("hidden", 
 function pill(el, text, cls){ el.textContent=text; el.className="pill "+(cls||""); }
 function kpi(icon, label, value, color){ const big = typeof value === "number" || /^[\d.,]+ ?(s|%)?$/.test(String(value)); return `<div class="card kpi" style="${color?`--c:${color}`:""}"><div class="ic">${ic(icon)}</div><div><div class="lb">${label}</div><div class="v ${big?"big":""}">${big?value:esc(value)}</div></div></div>`; }
 function bars(el, rows, k, v){ const max = Math.max(1,...rows.map(r=>r[v])); el.innerHTML = rows.map(r=>`<div class="brow"><span title="${esc(r[k])}">${esc(r[k])}</span><div class="bar"><div style="width:${100*r[v]/max}%"></div></div><span class="n">${r[v]}</span></div>`).join("") || '<div class="empty">Noch keine Daten</div>'; }
-const STORAGE = {local:"Ordner", google_drive:"Google Drive", onedrive:"OneDrive", mac_bridge:"iCloud (Mac)"};
+const STORAGE = {local:"Ordner", google_drive:"Google Drive", onedrive:"OneDrive", mac_bridge:"Mac-Bridge", windows_bridge:"Windows-Bridge"};
 const OK = "#7AD8B6", WARN = "#E8C27A", ERR = "#F08A80";
 async function loadStatus(){
   st = await api("api/status");

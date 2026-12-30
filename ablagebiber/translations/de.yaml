@@ -4,7 +4,7 @@ configuration:
     description: "shadow = nur Vorschläge, nichts wird verschoben. live = Dokumente werden einsortiert."
   storage:
     name: "Ablage"
-    description: "local = Ordner in Home Assistant, google_drive = Google Drive, onedrive = OneDrive, mac_bridge = iCloud Drive über einen Mac."
+    description: "local = Ordner in Home Assistant, google_drive = Google Drive, mac_bridge = iCloud Drive oder OneDrive über einen Mac, windows_bridge = OneDrive über einen Windows-PC, onedrive = OneDrive mit eigener App-Registrierung."
   local_inbox:
     name: "Eingangsordner (lokal)"
     description: "Unter /share oder /media."
@@ -24,7 +24,7 @@ configuration:
     description: "Pfad ab Meine Ablage."
   onedrive_client_id:
     name: "OneDrive Client-ID"
-    description: "Anwendungs-ID (Client) deiner App-Registrierung bei Microsoft."
+    description: "Nur für storage onedrive: Anwendungs-ID (Client) deiner App-Registrierung bei Microsoft."
   onedrive_tenant:
     name: "Kontoart (OneDrive)"
     description: "consumers = privates Konto. Firmenkonto: Verzeichnis-ID (Mandant)."
@@ -35,8 +35,8 @@ configuration:
     name: "Ablageordner (OneDrive)"
     description: "Pfad ab Meine Dateien."
   bridge_url:
-    name: "Bridge-Adresse (Mac)"
-    description: "z. B. http://<IP-des-Mac>:8765"
+    name: "Bridge-Adresse (Mac oder Windows-PC)"
+    description: "z. B. http://<IP-des-Rechners>:8765"
   bridge_token:
     name: "Bridge-Token"
     description: "Aus der Bridge-Installation."

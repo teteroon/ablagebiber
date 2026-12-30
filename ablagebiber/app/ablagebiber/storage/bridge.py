@@ -1,4 +1,4 @@
-"""Ablage in iCloud Drive: Client für die Ablagebiber-Bridge auf einem Mac.
+"""Ablage in iCloud Drive oder OneDrive: Client für die Ablagebiber-Bridge auf einem Mac oder Windows-PC.
 
 Die Bridge kapselt nur, was HA nicht kann: iCloud-Dateizugriff, Finder-Tags,
 xattrs und iWork-Export.
@@ -48,7 +48,7 @@ class Bridge:
     async def health(self) -> dict:
         data = await self._json("GET", "/v1/health")
         if not data.get("ok") or "roots" not in data:  # ohne gültiges Token nur ein Lebenszeichen
-            raise StorageError(503, "Ordner auf dem Mac fehlen oder das Token ist falsch")
+            raise StorageError(503, "Ordner auf dem Rechner mit der Bridge fehlen oder das Token ist falsch")
         return data
 
     async def list(self, root: str, with_meta: bool = True, fill_sha: bool = False) -> list[dict]:

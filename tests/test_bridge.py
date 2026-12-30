@@ -145,3 +145,50 @@ def test_aendern_und_zuruecknehmen_ueber_die_bridge(server, tmp_path, monkeypatc
         assert (inbox / "foto.jpg").read_bytes() == jpg and not (unt / r["target"]).exists()
         await w.storage.close()
     asyncio.run(run())
+
+
+def _get(url):
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer tok"})
+    with urllib.request.urlopen(req) as r:
+        return json.loads(r.read())
+
+
+def test_cloud_only_files_are_fetched_only_in_the_inbox(server, monkeypatch):
+    """OneDrive und neuere iCloud-Ordner zeigen nicht geladene Dateien wie normale an."""
+    base, unt, inbox, store = server
+    (inbox / "neu.pdf").write_bytes(b"N")
+    (unt / "alt.pdf").write_bytes(b"A")
+    cloud, fetched = {"neu.pdf", "alt.pdf"}, []
+    monkeypatch.setattr(b, "dataless", lambda p: p.name in cloud)
+    monkeypatch.setattr(b, "fetch", lambda p: (fetched.append(p.name), cloud.discard(p.name)))
+    monkeypatch.setattr(b, "_DL_REQUESTED", {})
+    f = _get(base + "/v1/list?root=inbox&with_meta=1&fill_sha=1")["files"][0]
+    assert f["downloaded"] is False and fetched == ["neu.pdf"]
+    f = _get(base + "/v1/list?root=unterlagen&with_meta=1&fill_sha=1")["files"][0]
+    assert f["path"] == "alt.pdf" and f["downloaded"] and not f["xattrs"] and fetched == ["neu.pdf"]
+    req = urllib.request.Request(base + "/v1/file?root=unterlagen&path=alt.pdf", headers={"Authorization": "Bearer tok"})
+    with urllib.request.urlopen(req) as r:  # Lesen lädt nach
+        assert r.read() == b"A" and fetched == ["neu.pdf", "alt.pdf"]
+
+
+def test_choose_onedrive_as_place(tmp_path, monkeypatch):
+    cloud = tmp_path / "CloudStorage"
+    monkeypatch.setattr(b, "CLOUD_STORAGE", cloud)
+    monkeypatch.setattr(b, "CONF_DIR", tmp_path / "conf")
+    with pytest.raises(SystemExit):
+        b.set_place("onedrive")
+    for name in ("OneDrive-SharedLibraries-Firma", "OneDrive-Firma", "OneDrive-Verein"):
+        (cloud / name).mkdir(parents=True)
+    with pytest.raises(SystemExit):  # nicht raten
+        b.set_place("onedrive")
+    (cloud / "OneDrive-Persönlich").mkdir()
+    (tmp_path / "conf").mkdir()
+    (tmp_path / "conf/config.json").write_text('{"port": 8765, "allowed_clients": ["127.0.0.1"]}')
+    b.set_place("onedrive")
+    cfg = b.load_config()
+    assert cfg["roots"]["inbox"] == str(cloud / "OneDrive-Persönlich/Ablagebiber/Eingang")
+    assert cfg["allowed_clients"] == ["127.0.0.1"]
+    b.set_place(str(cloud / "OneDrive-Firma"))
+    assert "OneDrive-Firma" in b.load_config()["roots"]["unterlagen"]
+    b.set_place("icloud")
+    assert b.load_config()["roots"]["inbox"] == str(b.ICLOUD / "Ablagebiber/Eingang")
