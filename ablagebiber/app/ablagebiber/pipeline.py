@@ -18,6 +18,7 @@ from .storage import XATTR_PREFIX, StorageError
 from .classifier import Classification, Classifier
 from .config import Config
 from .db import DB
+from .documents import Documents
 from .institutions import Institutions
 from .taxonomy import build_filename, folder_name, parse_filename, target_folder
 
@@ -39,6 +40,7 @@ class Outcome:
     detail: str = ""
     classification: dict | None = None
     timings: dict = field(default_factory=dict)
+    doc_id: int | None = None  # Eintrag in documents, zum Korrigieren im Panel
 
 
 OFFICE_MAX_ATTEMPTS = 4
@@ -49,7 +51,8 @@ class Held:
 
     Sie bleiben im Eingang und werden nicht erneut verarbeitet, bis sich die Datei ändert
     (andere Größe) oder der Eintrag im Panel freigegeben wird (POST /api/held/release,
-    dann neue Verarbeitung; das schon abgelegte PDF bekommt dabei ggf. ein Duplikat-Tag). Persistiert in ``meta``."""
+    dann neue Verarbeitung; das schon abgelegte PDF bekommt dabei ggf. ein Duplikat-Tag).
+    Auch vom Nutzer zurückgenommene Dokumente warten hier. Persistiert in ``meta``."""
 
     def __init__(self, db: DB) -> None:
         self.db = db
@@ -127,6 +130,15 @@ class Index:
         return cand
 
 
+def place(clf: Classification, index: "Index", inst: Institutions) -> str:
+    """Freier Zielpfad für dieses Ergebnis."""
+    folder = reuse_contract_folder(
+        target_folder(clf.doc_type, clf.personen, clf.institution, clf.doc_date, clf.periode),
+        clf.institution, index, inst)
+    return index.unique_path(folder, build_filename(clf.doc_type, clf.personen, clf.institution, clf.periode,
+                                                    clf.doc_date, kurzname=clf.kurzname))
+
+
 def reuse_contract_folder(folder: str, institution: str | None, index: "Index", inst: Institutions) -> str:
     """Unter Verträge einen vorhandenen Ordner desselben Absenders wiederverwenden.
 
@@ -152,7 +164,7 @@ def reuse_contract_folder(folder: str, institution: str | None, index: "Index", 
 
 class Pipeline:
     def __init__(self, cfg: Config, db: DB, storage, classifier: Classifier,
-                 institutions: Institutions, index: Index):
+                 institutions: Institutions, index: Index, docs: Documents | None = None):
         self.cfg = cfg
         self.db = db
         self.storage = storage
@@ -160,6 +172,8 @@ class Pipeline:
         self.inst = institutions
         self.index = index
         self.held = Held(db)
+        self.docs = docs or Documents(db, institutions, cfg.tax_tag)
+        classifier.learned = self.docs
         self.office_failures: dict[str, int] = {}
 
     # ------------------------------------------------------------------
@@ -235,7 +249,11 @@ class Pipeline:
         dup = await self._phash_check(rotations, res.text)
 
         t_llm = time.monotonic()
-        clf = await self.clf.classify(res.page_texts, await asyncio.to_thread(ocr.page_sizes, res.pdf), pdf=res.pdf)
+        key = f"paket:{path}|{f.get('size')}|{f.get('mtime')}" if package else sha
+        # Im Panel schon bestätigt oder korrigiert (Schattenmodus): diese Werte gelten, ohne Modell.
+        confirmed = self.docs.confirmed(key)
+        clf = confirmed or await self.clf.classify(
+            res.page_texts, await asyncio.to_thread(ocr.page_sizes, res.pdf), pdf=res.pdf)
         llm_s = time.monotonic() - t_llm
 
         detail = ""
@@ -244,12 +262,7 @@ class Pipeline:
             same = " + Datum" if cand_date and clf.doc_date == cand_date else ""
             detail = f"Mögliches Duplikat von {dup} (pHash + Text{same}), Tag „{DUP_TAG}“ gesetzt"
 
-        filename = build_filename(clf.doc_type, clf.personen, clf.institution, clf.periode, clf.doc_date,
-                                  kurzname=clf.kurzname)
-        folder = reuse_contract_folder(
-            target_folder(clf.doc_type, clf.personen, clf.institution, clf.doc_date, clf.periode),
-            clf.institution, self.index, self.inst)
-        target = self.index.unique_path(folder, filename)
+        target = place(clf, self.index, self.inst)
         tags = list(clf.personen) + [self.cfg.finder_tag_version]
         if clf.steuer:
             tags.append(STEUER_TAG)
@@ -266,18 +279,26 @@ class Pipeline:
         }
         if dup:
             meta["duplikat_von"] = dup
+        if confirmed:
+            meta["bestaetigt"] = meta["processed_at"]
         stored_sha = dedup.sha256(res.pdf)
         xattrs = {X_SHA: stored_sha, X_PHASH: rotations[0], X_META: json.dumps(meta, ensure_ascii=False)}
         timings = {"ocr_s": round(ocr_s, 2), "llm_s": round(llm_s, 2), "total_s": round(time.monotonic() - t0, 2)}
         cdict = _cdict(clf)
 
-        if not self.cfg.live:
-            self.db.run(file=path, target=target, doc_type=clf.doc_type, folder=clf.folder,
+        def done(outcome: str, final: str, detail: str) -> Outcome:
+            doc_id = self.docs.record(key, clf, file=path, target=final, sha256=stored_sha,
+                                      source_sha256=None if package else sha, mode=self.cfg.mode, outcome=outcome,
+                                      package=package, duplicate=bool(dup))
+            self.db.run(file=path, target=final, doc_type=clf.doc_type, folder=clf.folder,
                         institution=clf.institution, personen=clf.personen, confidence=clf.confidence,
                         escalated=int(clf.escalated), model=clf.model, ocr_s=ocr_s, llm_s=llm_s,
-                        total_s=timings["total_s"], mode="shadow", outcome="proposed")
-            return Outcome(path, "proposed", target, "; ".join(
-                x for x in ("Schattenmodus: nichts geschrieben", detail) if x), cdict, timings)
+                        total_s=timings["total_s"], mode=self.cfg.mode, outcome=outcome, doc_id=doc_id)
+            return Outcome(path, outcome, final, detail, cdict, timings, doc_id)
+
+        if not self.cfg.live:
+            return done("proposed", target, "; ".join(
+                x for x in ("Schattenmodus: nichts geschrieben", detail) if x))
 
         # --- live: ablegen, prüfen, dann Eingang löschen ---------------
         self.db.wal_begin(sha, path, "write", target)
@@ -320,11 +341,7 @@ class Pipeline:
                 outcome = "sorted"
             if clf.institution:
                 self.inst.learn(clf.institution, clf.institution_raw)
-            self.db.run(file=path, target=final, doc_type=clf.doc_type, folder=clf.folder,
-                        institution=clf.institution, personen=clf.personen, confidence=clf.confidence,
-                        escalated=int(clf.escalated), model=clf.model, ocr_s=ocr_s, llm_s=llm_s,
-                        total_s=timings["total_s"], mode="live", outcome=outcome)
-            return Outcome(path, outcome, final, detail, cdict, timings)
+            return done(outcome, final, detail)
         # WAL: tatsächlicher Ablagepfad und seine Prüfsumme für eine sichere Wiederaufnahme
         self.db.wal_begin(sha, path, "delete", final, stored_sha)
         res_del = await self.storage.delete("inbox", path, expect_sha256=sha,
@@ -338,11 +355,7 @@ class Pipeline:
             why = res_del.get("reason") or "unbekannt"
             self.db.error(path, "DeleteRefused", f"Eingang nicht gelöscht ({why}); abgelegt als {final}")
             detail = "; ".join(x for x in (f"Abgelegt, Eingang aber nicht gelöscht: {why}", detail) if x)
-        self.db.run(file=path, target=final, doc_type=clf.doc_type, folder=clf.folder,
-                    institution=clf.institution, personen=clf.personen, confidence=clf.confidence,
-                    escalated=int(clf.escalated), model=clf.model, ocr_s=ocr_s, llm_s=llm_s,
-                    total_s=timings["total_s"], mode="live", outcome=outcome)
-        return Outcome(path, outcome, final, detail, cdict, timings)
+        return done(outcome, final, detail)
 
     def clf_prompt_version(self) -> str:
         from .classifier import PROMPT_VERSION

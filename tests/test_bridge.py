@@ -114,3 +114,34 @@ def test_cleanup_only_empty_dirs(server):
     assert not (inbox / "leer").exists() and (inbox / "voll" / "a.pdf").exists()
 
 
+
+
+def test_aendern_und_zuruecknehmen_ueber_die_bridge(server, tmp_path, monkeypatch):
+    """Panel-Eingriffe gegen die echte Bridge: Foto und PDF ziehen um, das Foto kommt zurück."""
+    import asyncio
+
+    from ablagebiber import ocr
+    from ablagebiber.storage.bridge import Bridge
+    from helpers import jpeg_bytes, text_image, text_pdf
+    from test_desk import NEW, TEXT, worker
+
+    base, unt, inbox, _ = server
+    pdf, jpg = text_pdf(TEXT), jpeg_bytes(text_image(TEXT, size=(300, 420)))
+    monkeypatch.setattr(b, "read_tags", lambda p: [])
+    monkeypatch.setattr(b, "write_tags", lambda p, tags: tags)
+
+    async def fake_ocr(data, ext, languages="deu"):
+        return ocr.OcrResult(pdf=pdf, text="x", pages=1, page_texts=["\n".join(TEXT)], ocr_applied=True)
+    monkeypatch.setattr(ocr, "process", fake_ocr)
+    (inbox / "foto.jpg").write_bytes(jpg)
+
+    async def run():
+        w = worker(tmp_path, storage=Bridge(base, "tok"))
+        out = await w.pipe.process({"path": "foto.jpg", "size": len(jpg)})
+        assert out.outcome == "sorted", out.detail
+        r = await w.desk.correct(out.doc_id, NEW)
+        assert (unt / r["target"]).read_bytes() == pdf and (unt / r["target"]).with_suffix(".jpg").read_bytes() == jpg
+        await w.desk.undo(out.doc_id)
+        assert (inbox / "foto.jpg").read_bytes() == jpg and not (unt / r["target"]).exists()
+        await w.storage.close()
+    asyncio.run(run())

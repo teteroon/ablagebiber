@@ -1,7 +1,8 @@
 """SQLite für bekannte Absender und Betriebsdaten. Die Dokumente selbst leben in der Ablage.
 
 Tabellen: institutions, errors, runs (je verarbeitetes Dokument: Dauer, Modell,
-Ergebnis, kein Dokumentinhalt), processing_log (Crash-WAL), meta.
+Ergebnis, kein Dokumentinhalt), documents und rules (Korrekturen, siehe documents.py),
+processing_log (Crash-WAL), meta.
 """
 from __future__ import annotations
 
@@ -59,6 +60,36 @@ CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
     value TEXT
 );
+CREATE TABLE IF NOT EXISTS documents (
+    id INTEGER PRIMARY KEY,
+    key TEXT NOT NULL UNIQUE,
+    ts REAL NOT NULL,
+    file TEXT,
+    target TEXT,
+    sha256 TEXT,
+    source_sha256 TEXT,
+    mode TEXT,
+    outcome TEXT,
+    package INTEGER NOT NULL DEFAULT 0,
+    review INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    confidence REAL,
+    reasons TEXT NOT NULL DEFAULT '[]',
+    data TEXT NOT NULL,
+    recognized TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rules (
+    id INTEGER PRIMARY KEY,
+    created_at REAL NOT NULL,
+    sender TEXT NOT NULL,
+    doc_type TEXT NOT NULL,
+    set_sender TEXT,
+    set_type TEXT,
+    set_personen TEXT NOT NULL DEFAULT '[]',
+    hits INTEGER NOT NULL DEFAULT 0,
+    last_used REAL
+);
+CREATE INDEX IF NOT EXISTS idx_documents_review ON documents(status, review, ts);
 CREATE INDEX IF NOT EXISTS idx_runs_ts ON runs(ts);
 CREATE INDEX IF NOT EXISTS idx_errors_ts ON errors(ts);
 """
@@ -77,6 +108,8 @@ class DB:
         cols = {r[1] for r in self.conn.execute("PRAGMA table_info(processing_log)")}
         if "keep_sha256" not in cols:
             self.conn.execute("ALTER TABLE processing_log ADD COLUMN keep_sha256 TEXT")
+        if "doc_id" not in {r[1] for r in self.conn.execute("PRAGMA table_info(runs)")}:
+            self.conn.execute("ALTER TABLE runs ADD COLUMN doc_id INTEGER")
         self.conn.commit()
 
     # -- generic ---------------------------------------------------------
@@ -168,6 +201,11 @@ class DB:
 
     def institution_bump(self, name: str) -> None:
         self.x("UPDATE institutions SET doc_count=doc_count+1 WHERE name=?", (name,))
+
+    def institution_unbump(self, name: str) -> None:
+        """Eine Zuordnung zurücknehmen. Ein automatisch angelegter Absender ohne Dokument verschwindet."""
+        self.x("UPDATE institutions SET doc_count=MAX(0, doc_count-1) WHERE name=?", (name,))
+        self.x("DELETE FROM institutions WHERE name=? AND source='auto' AND doc_count=0", (name,))
 
     # -- stats -----------------------------------------------------------
     def stats(self, days: int = 30) -> dict:

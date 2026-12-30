@@ -26,9 +26,11 @@ from .storage import XATTR_PREFIX, StorageError
 from .classifier import Classifier, PROMPT_VERSION
 from .config import DATA_DIR, Config
 from .db import DB
+from .desk import Desk
+from .documents import OK, OPEN, Documents
 from .institutions import Institutions
 from .llm import LLM, LLMError, TokenBudget
-from .pipeline import X_META, X_PHASH, X_SHA, Index, Pipeline
+from .pipeline import DUP_TAG, REVIEW_TAG, X_META, X_PHASH, X_SHA, Index, Pipeline, place
 from . import dedup, household, taxonomy
 from .ha import HA
 
@@ -53,7 +55,11 @@ class Worker:
                               cfg.llm_escalation_model, cfg.llm_review_model, cfg.sonstiges_threshold,
                               extra_rules=cfg.extra_rules, send_images=cfg.send_images, tax_tag=cfg.tax_tag)
         self.index = Index()
-        self.pipe = Pipeline(cfg, db, self.storage, self.clf, self.inst, self.index)
+        self.docs = Documents(db, self.inst, cfg.tax_tag)
+        self.pipe = Pipeline(cfg, db, self.storage, self.clf, self.inst, self.index, self.docs)
+        # Wer Dateien in der Ablage umzieht oder den Index neu aufbaut, hält diese Sperre.
+        self.file_lock = asyncio.Lock()
+        self.desk = Desk(self)
         self.ha = HA(cfg.sensors, cfg.notify_service)
         self.paused = bool(db.meta_get("paused", False))
         self.tick_now = asyncio.Event()
@@ -188,6 +194,23 @@ class Worker:
         return self.storage_ok
 
     async def _build_index(self) -> None:
+        async with self.file_lock:
+            await self._read_archive()
+            self._sync_review()
+
+    def _sync_review(self) -> None:
+        """„Prüfen“ von Hand in der Ablage entfernt: gilt als bestätigt. Verschobene Dateien nachführen."""
+        if not self.cfg.live:
+            return
+        for d in self.docs.review(limit=100000):
+            path = self.desk.locate(d) if d["mode"] == "live" else None
+            if not path:
+                continue
+            tags = {t.split("\n")[0] for t in self.index.files[path].get("tags") or []}
+            done = not tags & {REVIEW_TAG, DUP_TAG}
+            self.docs.update(d["id"], target=path, status=OK if done else OPEN, review=int(not done))
+
+    async def _read_archive(self) -> None:
         # Fehlende Prüfsummen nur im Live-Modus nachtragen lassen (Schattenmodus schreibt nichts).
         files = await self.storage.list("unterlagen", with_meta=True, fill_sha=self.cfg.live)
         self.index.load([f for f in files if f["path"].lower().endswith(tuple(ocr.SUPPORTED))])
@@ -381,8 +404,8 @@ class Worker:
                 last = datetime.fromisoformat(meta.get("reprocessed_at") or meta.get("processed_at")).timestamp()
             except Exception:
                 last = 0
-            if meta.get("pipeline") != "ablagebiber":
-                # Nur selbst abgelegte Dokumente anfassen, nie von Hand abgelegte.
+            if meta.get("pipeline") != "ablagebiber" or meta.get("bestaetigt"):
+                # Nur selbst abgelegte Dokumente anfassen, nie von Hand abgelegte oder im Panel bestätigte.
                 continue
             if time.time() - last < cooldown:
                 continue
@@ -403,14 +426,6 @@ class Worker:
                     await self.storage.set_xattrs("unterlagen", path, {X_META: json.dumps(new_meta, ensure_ascii=False)})
                     e["meta"] = json.dumps(new_meta, ensure_ascii=False)
                     continue
-                from .pipeline import reuse_contract_folder
-                from .taxonomy import build_filename, target_folder
-                target = self.index.unique_path(
-                    reuse_contract_folder(
-                        target_folder(clf.doc_type, clf.personen, clf.institution, clf.doc_date, clf.periode),
-                        clf.institution, self.index, self.inst),
-                    build_filename(clf.doc_type, clf.personen, clf.institution, clf.periode, clf.doc_date,
-                                   kurzname=clf.kurzname))
                 new_meta.update(doc_type=clf.doc_type, konfidenz=clf.confidence, model_used=clf.model,
                                 personen=clf.personen)
                 tags = [t for t in e.get("tags", []) if t not in household.PERSONEN]
@@ -418,21 +433,20 @@ class Worker:
                 xattrs = {X_SHA: file_sha, X_META: json.dumps(new_meta, ensure_ascii=False)}
                 if e.get("phash"):
                     xattrs[X_PHASH] = e["phash"]
-                w = await self.storage.write("unterlagen", target, data, tags, xattrs)
-                if w.get("sha256") != file_sha:
-                    raise RuntimeError(f"Prüfsumme nach dem Schreiben weicht ab: {w.get('path')}")
-                self.index.add(w["path"], {"path": w["path"], "xattrs": xattrs, "tags": tags})
-                d = await self.storage.delete("unterlagen", path, expect_sha256=e.get("sha256") or file_sha,
-                                             keep_copies=[{"root": "unterlagen", "path": w["path"], "sha256": file_sha}])
-                if not d.get("deleted"):
-                    # Original hat sich geändert o. Ä.: neue Kopie zurücknehmen, Original bleibt maßgeblich.
-                    await self.storage.delete("unterlagen", w["path"], expect_sha256=file_sha,
-                                             keep_copies=[{"root": "unterlagen", "path": path, "sha256": file_sha}])
-                    self.index.remove(w["path"])
-                    raise RuntimeError(f"Original nicht gelöscht: {d.get('reason')}")
-                self.index.remove(path)
-                await self._move_companion(path, w["path"], tags)
-                self._remember({"file": path, "outcome": "reclassified", "target": w["path"], "detail": clf.doc_type})
+                async with self.file_lock:
+                    if self.index.files.get(path) is not e or "bestaetigt" in (e.get("meta") or ""):
+                        continue  # inzwischen im Panel bearbeitet
+                    target = place(clf, self.index, self.inst)
+                    final = await self.refile(path, target, data, tags, xattrs, expect=e.get("sha256"))
+                known = self.docs.by_key(meta.get("source_sha256"))
+                doc_id = None
+                if known:
+                    doc_id = self.docs.record(
+                        known["key"], clf, file=known["file"], target=final, sha256=file_sha,
+                        source_sha256=known["source_sha256"], mode="live", outcome=known["outcome"],
+                        package=bool(known["package"]), review=REVIEW_TAG in tags or DUP_TAG in tags)
+                self._remember({"file": path, "outcome": "reclassified", "target": final, "detail": clf.doc_type,
+                                "doc_id": doc_id})
             except Exception as ex:
                 self.db.error(path, "SonstigesReprocess", str(ex))
                 # Cooldown auch bei Fehlern setzen (best effort), damit dieselbe Datei nicht jeden Tick drankommt.
@@ -442,6 +456,29 @@ class Worker:
                     e["meta"] = failed_meta
                 except Exception as ex2:
                     log.debug("reprocessed_at für %s nicht gesetzt: %s", path, ex2)
+
+    async def refile(self, path: str, target: str, data: bytes, tags: list[str], xattrs: dict[str, str],
+                     expect: str | None = None) -> str:
+        """Datei in der Ablage umziehen: schreiben, Prüfsumme vergleichen, erst dann die alte in den Papierkorb.
+
+        Nur mit ``file_lock`` aufrufen. Gibt den tatsächlichen Pfad zurück."""
+        sha = dedup.sha256(data)
+        w = await self.storage.write("unterlagen", target, data, tags, xattrs)
+        final = w.get("path")
+        if w.get("sha256") != sha:
+            raise RuntimeError(f"Prüfsumme nach dem Schreiben weicht ab: {final}")
+        self.index.add(final, {"path": final, "xattrs": xattrs, "tags": tags, "size": len(data)})
+        d = await self.storage.delete("unterlagen", path, expect_sha256=expect or sha,
+                                     keep_copies=[{"root": "unterlagen", "path": final, "sha256": sha}])
+        if not d.get("deleted"):
+            # Original hat sich geändert o. Ä.: neue Kopie zurücknehmen, Original bleibt maßgeblich.
+            await self.storage.delete("unterlagen", final, expect_sha256=sha,
+                                     keep_copies=[{"root": "unterlagen", "path": path, "sha256": sha}])
+            self.index.remove(final)
+            raise RuntimeError(f"Original nicht gelöscht: {d.get('reason')}")
+        self.index.remove(path)
+        await self._move_companion(path, final, tags)
+        return final
 
     async def _move_companion(self, old_pdf: str, new_pdf: str, tags: list[str]) -> None:
         """Original (Bild/Office) mit gleichem Namensstamm zum neuen PDF mitverschieben."""
@@ -475,7 +512,7 @@ class Worker:
         if not self.cfg.live:
             return
         n = 0
-        for path, e in self.index.files.items():
+        for path, e in list(self.index.files.items()):
             if n >= 10:
                 break
             if e.get("phash") or not path.lower().endswith(".pdf"):
@@ -513,6 +550,7 @@ class Worker:
             "llm_ok": self.llm_ok, "last_error": self.last_error, "llm_model": self.cfg.llm_model, "llm_provider": self.cfg.llm_provider,
             "tokens_month": self.budget.used(), "token_limit": self.budget.limit, "prompt_version": PROMPT_VERSION,
             "gdrive_connected": getattr(self.storage, "connected", None),
+            "review": self.docs.review_count(), "runs_total": st["runs_total"],
             "persons": len(household.PERSONEN), "index_files": len(self.index.files),
             "processed_today": st["runs_today"], "errors_today": st["errors_today"],
             "held": len(self.pipe.held.items), "held_items": list(self.pipe.held.items.values())[-20:],
@@ -557,6 +595,11 @@ class Worker:
             "unit_of_measurement": "Dokumente", "fehler_heute": s["errors_today"]})
         await self.ha.state("sensor.ablagebiber_warteschlange", s["queue"], {
             "friendly_name": "Ablagebiber Warteschlange", "icon": "mdi:tray-full", "unit_of_measurement": "Dokumente"})
+
+    def recheck(self) -> None:
+        """Sprachmodell beim nächsten Durchlauf neu prüfen, statt auf den Ablauf der Frist zu warten."""
+        self._llm_checked = 0.0
+        self.tick_now.set()
 
     def set_paused(self, value: bool) -> None:
         self.paused = value

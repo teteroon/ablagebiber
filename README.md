@@ -16,7 +16,8 @@ Ablagebiber sortiert deine Unterlagen. Du legst Scans, PDFs oder Handyfotos in e
 - **Eigenes Sprachmodell:** Mistral, OpenAI oder kompatible Dienste, oder lokal mit Ollama.
 - **Alles in der Konfiguration:** Personen, Ordnernamen, eigene Regeln, Modelle, Token-Grenze.
 - **Vorsichtig:** Zuerst ein Schattenmodus ohne Änderungen. Gelöscht wird nie endgültig und nur mit nachgewiesener Kopie.
-- Panel mit Verlauf und Statistik, Sensoren für Home Assistant.
+- **Lernt aus Korrekturen:** Fehler im Panel ändern, der Ablagebiber merkt sich die Regel. Jede Regel ist sichtbar und löschbar.
+- Panel mit Hochladen, Prüfliste, Verlauf und Statistik, Sensoren für Home Assistant.
 
 ## Installation
 

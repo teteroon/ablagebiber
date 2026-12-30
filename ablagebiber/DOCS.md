@@ -72,16 +72,18 @@ household:
 
 ## Tags
 
-- **Prüfen:** unsichere Einordnung. Kurz ansehen, Tag entfernen.
+- **Prüfen:** unsichere Einordnung. Im Panel unter „Prüfen“ bestätigen oder ändern.
 - **Duplikat?:** sieht einem vorhandenen Dokument sehr ähnlich. Wird nie automatisch gelöscht.
 - **Steuer:** für die Steuererklärung relevant.
 - **Nicht verarbeitbar:** defekt, verschlüsselt oder leer. Im Panel „Erneut versuchen“.
 
-Bei Google Drive stehen die Tags in der Dateibeschreibung, auf dem Mac sind es Finder-Tags. Beim lokalen Ordner speichert die App sie intern; „Prüfen“ und Duplikate siehst du dann unter „Zuletzt verarbeitet“.
+Bei Google Drive stehen die Tags in der Dateibeschreibung, auf dem Mac sind es Finder-Tags. Beim lokalen Ordner speichert die App sie intern; „Prüfen“ und Duplikate siehst du dann im Panel unter „Prüfen“.
 
 ## Gut zu wissen
 
 - Nach fünf Fehlversuchen oder wiederholtem Abbruch steht eine Datei im Panel unter „Zurückgehalten“ und wird erst auf Knopfdruck erneut versucht.
+- Aus Änderungen im Panel entstehen Regeln. Sie stehen unter „Gelernt“ und haben Vorrang vor `extra_rules`.
+- Hochladen im Panel legt Dateien bis 50 MB in den Eingang, auch im Schattenmodus.
 - Der Papierkorb des lokalen Ordners wird nicht automatisch geleert. Räume `Ablagebiber-Papierkorb` gelegentlich auf.
 - Die App darf `/share` und `/media` lesen und schreiben und Home Assistant ansprechen (für Sensoren und Benachrichtigungen).
 - Dokumente sind fremde Eingaben. Sie können das Sprachmodell zu falschen Einordnungen verleiten, aber nichts ausführen und nichts endgültig löschen.

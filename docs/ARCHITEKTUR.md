@@ -18,6 +18,8 @@ Home Assistant (App Ablagebiber)
 | `extract.py` | Datum, Personen, Schlüsselwörter ohne Sprachmodell |
 | `classifier.py` | Modellaufrufe und feste Regeln |
 | `taxonomy.py`, `household.py` | Typen, Ordner, Namen, Personen |
+| `documents.py` | Stand je Dokument, gelernte Regeln |
+| `desk.py` | Eingriffe im Panel: bestätigen, ändern, zurücknehmen, hochladen |
 | `institutions.py`, `memory.py` | bekannte Absender, Lernen aus der Ablage |
 | `storage/` | die drei Ablagen |
 
@@ -27,6 +29,7 @@ Home Assistant (App Ablagebiber)
 - Entfernt wird nur in einen Papierkorb und nur mit nachgewiesener Kopie derselben Datei.
 - Nichts wird überschrieben.
 - Ein Absturz mitten in der Ablage wird beim Start über ein Protokoll sauber abgeschlossen.
+- Das gilt auch für Änderungen im Panel. Im Schattenmodus bleiben abgelegte Dateien unberührt.
 - Das Panel ist nur über Home Assistant (Ingress) erreichbar.
 
 ## Verhalten bei Ausfall

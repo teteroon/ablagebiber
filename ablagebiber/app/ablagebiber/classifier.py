@@ -401,6 +401,8 @@ class Classification:
     needs_review: bool = False  # unsicher: Finder-Tag „Prüfen“
     review_reasons: list[str] = field(default_factory=list)
     route: str = "lokal"  # lokal | cloud | lokal_ohne_cloud  # Typ des Modells vor einer evtl. Zurückstellung nach Sonstiges
+    recognized: dict = field(default_factory=dict)  # Ergebnis vor einer gelernten Regel
+    rule_id: int | None = None  # angewendete gelernte Regel
 
 
 def parse_date(s: str | None) -> date | None:
@@ -513,6 +515,7 @@ class Classifier:
         # sonst entscheidet das zweite (cloud_model).
         self.cloud_model = cloud_model or None
         self.local_sure = local_sure
+        self.learned = None  # documents.Documents: im Panel gelernte Regeln
         self.memory = FilingMemory()  # wird vom Worker aus dem Bestand gefüllt
         self.inst = institutions
         self.threshold = threshold
@@ -636,6 +639,8 @@ class Classifier:
                 c.doc_date = (d.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
         if self.check_model:
             await self._check(page_texts, c)
+        if self.learned:
+            self.learned.apply(c, "\n".join(page_texts))
         return c
 
     async def _check(self, page_texts: list[str], c: Classification) -> None:

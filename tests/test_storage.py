@@ -194,5 +194,15 @@ def test_worker_sorts_end_to_end(tmp_path, kind):
             pdf = next(f for f in files if f["path"].endswith(".pdf"))
             assert pdf["path"].startswith("Kontoauszüge/2026/") and "Max" in pdf["tags"]
             assert any(f["path"].endswith(".jpg") for f in files)  # Original bleibt daneben
+            # Im Panel ändern: beide Dateien ziehen um. Zurücknehmen: das Original liegt wieder im Eingang.
+            doc_id = w.recent[0]["doc_id"]
+            values = dict(w.docs.get(doc_id)["data"], doc_type="Vertrag", institution="Musterbank", kurzname="", periode="")
+            await w.desk.correct(doc_id, values)
+            stem = "Verträge/Musterbank/Vertrag Max Musterbank - 14.03.2026"
+            files = {f["path"]: f for f in await w.storage.list("unterlagen")}
+            assert set(files) == {stem + ".pdf", stem + ".jpg"} and "Prüfen" not in files[stem + ".pdf"]["tags"]
+            await w.desk.undo(doc_id)
+            assert await w.storage.list("unterlagen") == []
+            assert await w.storage.read("inbox", "scan.jpg") == scan
             await w.storage.close()
     asyncio.run(run())

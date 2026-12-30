@@ -10,7 +10,9 @@ Ablagebiber hat keinen eigenen Server, keine Telemetrie und kein Konto. Daten ve
 | Sensoren und Ereignisse ohne Dateinamen | Home Assistant |
 
 - Das gilt auch im Schattenmodus und für Gesundheits- und Finanzunterlagen.
+- Korrekturen und gelernte Regeln bleiben auf dem Gerät. Die Namen bekannter Absender, die in einem Dokument vorkommen, stehen wie bisher in der Anfrage an den Anbieter.
+- Der Verbindungstest sendet eine kurze Probefrage ohne Dokument.
 - Prüfe die Bedingungen deines Anbieters (Speicherdauer, Training, Auftragsverarbeitung).
 - `send_images: false` sendet nie Bilder. `ollama` hält alles im Haus.
-- In den App-Daten liegen die Datenbank (Absender, Verlauf mit Dateinamen) und gegebenenfalls das Google-Token. Beides ist in Sicherungen enthalten.
+- In den App-Daten liegen die Datenbank (Absender, Verlauf mit Dateinamen, eingeordnete Werte wie Typ, Personen und Datum, gelernte Regeln) und gegebenenfalls das Google-Token. Beides ist in Sicherungen enthalten.
 - Dateinamen und Modellantworten stehen nur bei `log_level: DEBUG` im Protokoll.

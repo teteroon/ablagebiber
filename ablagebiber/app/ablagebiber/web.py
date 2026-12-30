@@ -5,13 +5,19 @@ Nur über HA-Ingress erreichbar
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import sqlite3
 from importlib import resources
+from typing import Awaitable
 
-from aiohttp import web
+from aiohttp import ClientError, web
 
+from .desk import MAX_UPLOAD, DeskError
+from .documents import describe
 from .storage import StorageError
+from .taxonomy import DOKUMENTTYPEN, FOLDERS, display_type, folder_for, folder_name
+from . import household
 from .worker import Worker
 
 log = logging.getLogger(__name__)
@@ -29,8 +35,9 @@ def create_app(worker: Worker, peers: set[str] | None = None) -> web.Application
         if request.remote not in allowed:
             log.warning("Panel-Zugriff abgelehnt von %s", request.remote)
             raise web.HTTPForbidden(text="nur über Home Assistant")
-        if request.method == "POST" and request.content_type != "application/json":
-            # Schutz vor fremden Formularen (CSRF).
+        wanted = "application/octet-stream" if request.path == "/api/upload" else "application/json"
+        if request.method == "POST" and request.content_type != wanted:
+            # Schutz vor fremden Formularen (CSRF): beide Typen kann ein Formular nicht senden.
             raise web.HTTPUnsupportedMediaType(text="nur JSON")
         return await handler(request)
 
@@ -55,7 +62,12 @@ def create_app(worker: Worker, peers: set[str] | None = None) -> web.Application
         return web.json_response(worker.status())
 
     async def recent(_):
-        return web.json_response(worker.recent)
+        out = []
+        for item in worker.recent:
+            d = worker.docs.get(item["doc_id"]) if item.get("doc_id") else None
+            # Nach einer Korrektur zählt der aktuelle Stand.
+            out.append({**item, "target": d["target"], "status": d["status"], "review": bool(d["review"])} if d else item)
+        return web.json_response(out)
 
     async def stats(_):
         return web.json_response(worker.db.stats(365))
@@ -65,7 +77,8 @@ def create_app(worker: Worker, peers: set[str] | None = None) -> web.Application
         return web.json_response([dict(r) for r in rows])
 
     async def runs(_):
-        rows = worker.db.q("SELECT * FROM runs ORDER BY ts DESC LIMIT 200")
+        rows = worker.db.q("SELECT r.*, d.status FROM runs r LEFT JOIN documents d ON d.id=r.doc_id "
+                           "ORDER BY r.ts DESC LIMIT 200")
         return web.json_response([dict(r) for r in rows])
 
     async def institutions(_):
@@ -82,9 +95,12 @@ def create_app(worker: Worker, peers: set[str] | None = None) -> web.Application
 
     def _save_institution(body):
         if body.get("id"):
+            old = next((i["name"] for i in worker.inst.items if i["id"] == int(body["id"])), None)
             worker.db.institution_update(int(body["id"]), body["name"].strip(),
                                          [a.strip() for a in body.get("aliases", []) if a.strip()],
                                          [r.strip() for r in body.get("roles", []) if r.strip()])
+            if old:
+                worker.docs.rename_sender(old, body["name"].strip())
         else:
             worker.db.institution_upsert(body["name"].strip(), body.get("aliases", []), body.get("roles", []),
                                          source="manual")
@@ -108,6 +124,78 @@ def create_app(worker: Worker, peers: set[str] | None = None) -> web.Application
         if n:
             worker.tick_now.set()
         return web.json_response({"released": n})
+
+    async def answer(work: Awaitable) -> web.Response:
+        try:
+            return web.json_response(await work)
+        except DeskError as e:
+            raise web.HTTPConflict(text=str(e))
+        except (RuntimeError, OSError, ClientError, asyncio.TimeoutError) as e:
+            worker.db.error("", type(e).__name__, str(e))
+            raise web.HTTPBadGateway(text=(str(e) or "Zeitüberschreitung")[:200])
+
+    async def options(_):
+        groups = [{"folder": folder_name(f), "types": [{"id": t, "name": display_type(t)} for t in DOKUMENTTYPEN
+                                                       if folder_for(t) == folder_name(f)]} for f in FOLDERS]
+        return web.json_response({"groups": groups, "persons": household.PERSONEN, "tax_tag": worker.cfg.tax_tag,
+                                  "senders": worker.inst.names()})
+
+    async def review(_):
+        return web.json_response({"count": worker.docs.review_count(),
+                                  "items": [worker.desk.view(d) for d in worker.docs.review()]})
+
+    async def document(req):
+        d = worker.docs.get(int(req.match_info["id"]))
+        if not d:
+            raise web.HTTPNotFound(text="nicht gefunden")
+        return web.json_response(worker.desk.view(d))
+
+    async def document_image(req):
+        try:
+            data = await worker.desk.preview(req.match_info["id"])
+        except (DeskError, RuntimeError, OSError, ClientError, asyncio.TimeoutError) as e:
+            raise web.HTTPNotFound(text=str(e)[:200])
+        return web.Response(body=data, content_type="image/jpeg", headers=sec_headers | {
+            "Cache-Control": "private, max-age=600"})
+
+    async def document_act(req):
+        doc_id, action = req.match_info["id"], req.match_info["action"]
+        body = await req.json()
+        if not isinstance(body, dict):
+            raise web.HTTPBadRequest(text="ungültig")
+        fields = body.get("fields") if isinstance(body.get("fields"), dict) else {}
+        if action == "plan":
+            async def plan():
+                return worker.desk.plan(doc_id, fields)
+            return await answer(plan())
+        if action == "confirm":
+            return await answer(worker.desk.confirm(doc_id))
+        if action == "correct":
+            return await answer(worker.desk.correct(doc_id, fields, learn=body.get("learn") is not False))
+        return await answer(worker.desk.undo(doc_id))
+
+    async def rules(_):
+        return web.json_response([{"id": r["id"], "created_at": r["created_at"], "hits": r["hits"],
+                                   "last_used": r["last_used"], **describe(r)} for r in worker.docs.rules()])
+
+    async def rule_delete(req):
+        body = await req.json()
+        if not str((body or {}).get("id", "")).isdigit():
+            raise web.HTTPBadRequest(text="id fehlt")
+        worker.docs.forget(int(body["id"]))
+        return web.json_response({"ok": True})
+
+    async def upload(req):
+        data = bytearray()
+        async for chunk in req.content.iter_chunked(1 << 16):
+            data += chunk
+            if len(data) > MAX_UPLOAD:
+                raise web.HTTPRequestEntityTooLarge(max_size=MAX_UPLOAD, actual_size=len(data),
+                                                    text=f"Die Datei ist größer als {MAX_UPLOAD >> 20} MB")
+        return await answer(worker.desk.upload(req.query.get("name", ""), bytes(data)))
+
+    async def check(_):
+        return await answer(worker.desk.check())
 
     async def control(req):
         body = await req.json()
@@ -162,6 +250,15 @@ def create_app(worker: Worker, peers: set[str] | None = None) -> web.Application
     r.add_get("/api/institutions", institutions)
     r.add_post("/api/institutions", institution_save)
     r.add_post("/api/institutions/merge", institution_merge)
+    r.add_get("/api/options", options)
+    r.add_get("/api/review", review)
+    r.add_get(r"/api/documents/{id:\d{1,15}}", document)
+    r.add_get(r"/api/documents/{id:\d{1,15}}/image", document_image)
+    r.add_post(r"/api/documents/{id:\d{1,15}}/{action:plan|confirm|correct|undo}", document_act)
+    r.add_get("/api/rules", rules)
+    r.add_post("/api/rules/delete", rule_delete)
+    r.add_post("/api/upload", upload)
+    r.add_post("/api/check", check)
     r.add_post("/api/control", control)
     r.add_post("/api/held/release", held_release)
     r.add_post("/api/gdrive/auth", gdrive_auth_url)

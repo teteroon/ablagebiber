@@ -30,6 +30,7 @@ from ablagebiber.pipeline import Outcome  # noqa: E402
 from ablagebiber.web import create_app  # noqa: E402
 from ablagebiber.worker import Worker  # noqa: E402
 from fakes import FakeBridge, FakeLLM  # noqa: E402
+from helpers import text_pdf  # noqa: E402
 
 DEMO = [
     ("Kontoauszug", "Kontoauszüge", "Musterbank", ["Max"], "Kontoauszug Max Musterbank Oktober 2025 - 01.11.2025.pdf"),
@@ -40,6 +41,29 @@ DEMO = [
     ("Zeugnis", "Persönliches", "Grundschule Beispielort", ["Ben"], "Halbjahresinformation Ben Grundschule Beispielort - 12.12.2025.pdf"),
     ("Bescheid", "Institutionen", "Familienkasse Beispiel", ["Erika", "Max"], "Bescheid Erika Max Familienkasse Beispiel - 15.12.2025.pdf"),
 ]
+
+# Unsichere Fälle: Kopfzeilen des erfundenen Briefs und die Antwort des Modells
+UNSURE = [
+    (["Musterfunk Kundenservice", "", "Herrn Max Mustermann", "Beispielweg 1", "12345 Beispielstadt", "",
+      "Beispielstadt, 08.12.2025", "", "Ihr neuer Mobilfunkvertrag", "", "Sehr geehrter Herr Mustermann,",
+      "vielen Dank für Ihren Auftrag. Ihr Vertrag beginnt", "am 01.01.2026 und kostet 19,99 EUR im Monat."],
+     {"dokumenttyp": "Rechnung", "institution": "Musterfunk Kundenservice", "kurzname": "Mobilfunk Rechnung",
+      "dokumentdatum": "2025-12-08", "personen": ["Max"], "konfidenz": 0.88}),
+    (["Turnverein Beispielstadt", "", "Familie Mustermann", "", "Datum: 02.12.2025", "",
+      "Einladung zur Weihnachtsfeier", "", "Liebe Mitglieder,", "wir laden herzlich in die Turnhalle ein."],
+     {"dokumenttyp": "Persoenliches", "institution": "Turnverein Beispielstadt", "kurzname": "Einladung Weihnachtsfeier",
+      "dokumentdatum": "2025-12-02", "personen": [], "konfidenz": 0.9}),
+]
+
+
+async def seed_unsure(w: Worker) -> None:
+    for i, (lines, answer) in enumerate(UNSURE):
+        data = text_pdf(lines)
+        w.llm.answer = {"begruendung": "", "absender": answer["institution"], "periode": "", "steuerrelevant": False} | answer
+        await w.storage.write("inbox", f"Scan_{200 + i}.pdf", data)
+        w._remember((await w.pipe.process({"path": f"Scan_{200 + i}.pdf", "size": len(data)})).__dict__)
+    w.docs.learn({"institution": "Beispiel Versicherung", "doc_type": "Rechnung", "personen": ["Max"]},
+                 {"doc_type": "Versicherungsnachtrag", "institution": "Beispiel Versicherung", "personen": ["Max"]})
 
 
 def seed(w: Worker) -> None:
@@ -81,12 +105,13 @@ async def main() -> None:
     ap.add_argument("--port", type=int, default=8099)
     args = ap.parse_args()
     tmp = tempfile.TemporaryDirectory()
-    w = Worker(Config(mode="live", llm_monthly_token_limit=2_000_000, household=[{"name": n} for n in ("Max", "Erika", "Mia", "Ben")]), DB(Path(tmp.name) / "preview.db"))
+    w = Worker(Config(mode="live", family_name="Mustermann", llm_monthly_token_limit=2_000_000, household=[{"name": n} for n in ("Max", "Erika", "Mia", "Ben")]), DB(Path(tmp.name) / "preview.db"))
     w.storage = w.pipe.storage = FakeBridge()
-    w.llm = FakeLLM()
+    w.llm = w.clf.llm = FakeLLM()
     w.llm.model = w.cfg.llm_model
     await w.tick()
     seed(w)
+    await seed_unsure(w)
     runner = web.AppRunner(create_app(w))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

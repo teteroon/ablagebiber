@@ -28,7 +28,9 @@ Lege beim Anbieter zusätzlich ein Ausgabenlimit fest. `llm_monthly_token_limit`
 
 ![Verlauf](bilder/verlauf.png)
 
-Passt etwas nicht, hilft meist eine Regel in `extra_rules`.
+Dokumente kannst du auch im Panel über **Hochladen** in den Eingang legen. Unter **Werkzeuge → Verbindung testen** siehst du, ob Ablage und Sprachmodell antworten.
+
+Passt ein Vorschlag nicht, ändere ihn mit **Ändern**. Das gilt später auch im Live-Modus. Für allgemeine Vorgaben gibt es `extra_rules`.
 
 ## 6. Live schalten
 
@@ -45,9 +47,26 @@ Die Reihenfolge ist immer: erst ablegen, Prüfsumme vergleichen, dann die Eingan
 
 ## Im Alltag
 
-- Dokumente mit dem Tag **Prüfen** kurz ansehen.
-- Falsch abgelegt? Einfach umbenennen oder verschieben. Ablagebiber lernt beim nächsten Einlesen, welche Absender in welchen Ordner gehören.
+- Unter **Prüfen** stehen alle unsicheren Dokumente mit Vorschau. „Stimmt“ bestätigt, „Ändern“ öffnet das Formular. Entfernst du das Tag „Prüfen“ selbst in Google Drive oder im Finder, zählt das auch.
+- Falsch abgelegt? **Ändern** gibt es auch in der Übersicht und im Verlauf. Die Datei zieht dabei um. Mit **Zurücknehmen** liegt sie wieder im Eingang und wartet dort unter „Zurückgehalten“.
+- Umbenennen und Verschieben von Hand geht weiterhin, daraus entsteht aber keine Regel. Bei Kontoauszügen sowie Lohn und Steuer merkt sich der Ablagebiber daraus, welche Absender dort vorkommen.
 - Unter **Absender** kannst du Schreibweisen zusammenführen.
+
+### Was er sich merkt
+
+![Vorschlag ändern](bilder/aendern.png)
+
+Eine Regel gilt für einen Absender mit einem bestimmten erkannten Typ, zum Beispiel: „Musterfunk Kundenservice“ mit Typ „Rechnung“ erkannt, dann Typ „Vertrag“, Absender „Musterfunk“. Das Formular zeigt sie vor dem Speichern, und du kannst das Merken abwählen.
+
+- Unter **Gelernt** stehen alle Regeln. Dort kannst du sie löschen.
+- Datum, Zeitraum und Bezeichnung gelten nur für das eine Dokument.
+- Personen merkt er sich nur, wenn keine erkannt wurde. Sonst landete Post für andere bei der falschen Person.
+- War kein Absender erkannt, entsteht keine Regel. Der eingetragene Absender ist danach aber bekannt.
+- Ändert ein Absender sein Schreiben so, dass die Regel nicht mehr passt, korrigiere erneut. Stimmt das Erkannte doch, verschwindet die Regel.
+
+### Grenzen beim Zurücknehmen
+
+Fotos und Office-Dateien kommen als Original zurück. Bei PDFs ist es die abgelegte, durchsuchbare Fassung, das ursprüngliche PDF liegt weiter im Papierkorb. Pages-, Numbers- und Keynote-Pakete und Google-Dokumente lassen sich nur von Hand zurücklegen, beim Ändern bleibt ihr Original am alten Platz.
 
 ![Statistik](bilder/statistik.png)
 
