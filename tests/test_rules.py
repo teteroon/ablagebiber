@@ -15,21 +15,21 @@ def test_folder_mapping_complete():
 
 def test_build_filename_order_and_cleaning():
     n = taxonomy.build_filename("Kuendigungsbestaetigung", ["Max", "Erika"], "Beispielfunk GmbH / Kabel",
-                                None, date(2026, 5, 12))
-    assert n == "Kündigungsbestätigung Erika Max Beispielfunk GmbH Kabel - 12.05.2026.pdf"
+                                None, date(2025, 9, 23))
+    assert n == "Kündigungsbestätigung Erika Max Beispielfunk GmbH Kabel - 23.09.2025.pdf"
     # Kurzname vorne, keine Doppelungen
-    n = taxonomy.build_filename("Kontoauszug", ["Max"], "Sparkasse Beispielland", "Oktober 2017",
-                                date(2017, 11, 1), kurzname="Kontoauszug Oktober 2017")
-    assert n == "Kontoauszug Oktober 2017 Max Sparkasse Beispielland - 01.11.2017.pdf"
-    assert taxonomy.target_folder("Kontoauszug", [], None, date(2017, 11, 1), None) == "Kontoauszüge/2017"
+    n = taxonomy.build_filename("Kontoauszug", ["Max"], "Sparkasse Beispielland", "August 2022",
+                                date(2022, 9, 6), kurzname="Kontoauszug August 2022")
+    assert n == "Kontoauszug August 2022 Max Sparkasse Beispielland - 06.09.2022.pdf"
+    assert taxonomy.target_folder("Kontoauszug", [], None, date(2022, 9, 6), None) == "Kontoauszüge/2022"
     assert taxonomy.target_folder("Vertrag", [], "Musterfunk", None, None) == "Verträge/Musterfunk"
     assert taxonomy.target_folder("Zeugnis", ["Mia"], None, None, None) == "Persönliches/Mia"
 
 
 def test_parse_filename_roundtrip():
-    p = taxonomy.parse_filename("Steuerbescheid Erika Max Finanzamt Neustadt 2024 - 03.04.2025 (2).pdf")
+    p = taxonomy.parse_filename("Steuerbescheid Erika Max Finanzamt Neustadt 2021 - 23.08.2022 (2).pdf")
     assert p["type"] == "Steuerbescheid" and p["personen"] == ["Erika", "Max"]
-    assert p["date"] == date(2025, 4, 3) and p["rest"].startswith("Finanzamt")
+    assert p["date"] == date(2022, 8, 23) and p["rest"].startswith("Finanzamt")
 
 
 def test_extract_dates_persons():
@@ -77,7 +77,7 @@ def test_merge(tmp_path):
 
 
 def test_dedup_decision():
-    a = "Rechnung Nr 123 vom 01.02.2026 Betrag 100,00 EUR " * 20
+    a = "Rechnung Nr 123 vom 24.09.2025 Betrag 100,00 EUR " * 20
     assert dedup.decide(a, a, "x.pdf", 0.97, True).duplicate
     assert not dedup.decide(a, a, "x.pdf", 0.97, False).duplicate
     assert not dedup.decide(a, a.replace("123", "999").replace("100", "250"), "x", 0.995, True).duplicate
@@ -85,12 +85,12 @@ def test_dedup_decision():
 
 def test_datum_geburtsdatum_formularstand_und_umbruch():
     from ablagebiber.extract import extract
-    e = extract("Bezüge für Januar 2023\nGeb.-Datum 02.02.1980 Eintritt 01.01.2010\n17.02.202\n3 Blatt 1")
-    assert e.first_good_date().isoformat() == "2023-02-17"
-    e = extract("Geburtsdatum: 02.02.1975 Aufnahmedatum: 15.03.2023 Rev.Nr. 01 Freigabe 01.04.2022")
-    assert e.labeled_date.isoformat() == "2023-03-15"
-    assert {d.isoformat() for d in e.bad_dates} == {"1975-02-02", "2022-04-01"}
-    assert extract("Musterstadt, den 05.03.2024").labeled_date.isoformat() == "2024-03-05"
+    e = extract("Bezüge für August 2022\nGeb.-Datum 09.09.1999 Eintritt 01.08.2019\n23.08.202\n2 Blatt 1")
+    assert e.first_good_date().isoformat() == "2022-08-23"
+    e = extract("Geburtsdatum: 09.09.1999 Aufnahmedatum: 25.08.2022 Rev.Nr. 01 Freigabe 05.09.2021")
+    assert e.labeled_date.isoformat() == "2022-08-25"
+    assert {d.isoformat() for d in e.bad_dates} == {"1999-09-09", "2021-09-05"}
+    assert extract("Musterstadt, den 24.08.2022").labeled_date.isoformat() == "2022-08-24"
 
 
 def test_institution_mit_angeklebtem_folgetext(tmp_path):
@@ -106,11 +106,11 @@ def test_institution_mit_angeklebtem_folgetext(tmp_path):
 def test_datum_umbruch_nach_beschriftung_und_tabellen_geburtsdatum():
     from datetime import date
     from ablagebiber.extract import extract
-    e = extract("Name Geburtsdatum\n: 01.01.1990 Aufnahmedatum: 15.03.2023")
-    assert e.labeled_date == date(2023, 3, 15) and date(1990, 1, 1) in e.bad_dates
+    e = extract("Name Geburtsdatum\n: 09.09.1999 Aufnahmedatum: 25.08.2022")
+    assert e.labeled_date == date(2022, 8, 25) and date(1999, 9, 9) in e.bad_dates
     e = extract("Pers.-Nr. Geburtsdatum Steuerklasse Konfession Eintrittsdatum xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"
-                "00001 01.01.90 00 1 -- 01.01.2010 xxxxxxxxxxxxxxxxxxxxxxxx\n17.02.202\n3 Blatt 1")
-    assert e.latest_good_date() == date(2023, 2, 17)
+                "00001 09.09.99 00 1 -- 01.08.2019 xxxxxxxxxxxxxxxxxxxxxxxx\n23.08.202\n2 Blatt 1")
+    assert e.latest_good_date() == date(2022, 8, 23)
 
 
 def test_appears_in_mit_alias(tmp_path):
@@ -128,8 +128,8 @@ def test_appears_in_mit_alias(tmp_path):
 def test_crlf_und_auszugsdatum():
     from datetime import date
     from ablagebiber.extract import extract
-    e = extract("Geburtsdatum\r\n00001 01.01.90\r\n17.02.202\r\n3 Blatt 1")
-    assert date(2023, 2, 17) in e.dates
-    e = extract("Kontoauszug 10/2025\n01.10.2025 Lastschrift Kartenzahlung Zeitraum 01.11.2025-05.11.2025 12,00\n"
-                "30.10.2025 Gutschrift 5,00\nEinzug am 04.12.2025")
-    assert e.last_booking_date() == date(2025, 10, 30)
+    e = extract("Geburtsdatum\r\n00001 09.09.99\r\n23.08.202\r\n2 Blatt 1")
+    assert date(2022, 8, 23) in e.dates
+    e = extract("Kontoauszug 8/2022\n02.08.2022 Lastschrift Kartenzahlung Zeitraum 03.09.2022-08.09.2022 76,54\n"
+                "30.08.2022 Gutschrift 6,54\nEinzug am 06.10.2022")
+    assert e.last_booking_date() == date(2022, 8, 30)

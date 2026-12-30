@@ -23,16 +23,16 @@ _DATE_NUM = re.compile(r"(?<!\d)(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})(?!\d)"
 _DATE_ISO = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 _DATE_TXT = re.compile(r"(?<!\d)(\d{1,2})\.?\s*(" + "|".join(sorted(MONATE, key=len, reverse=True)) + r")\.?\s*(\d{4})", re.I)
 # Weitere Schreibweisen:
-# 14/03/2026, 14-03-2026 (Tag zuerst) und 2026/03/14.
+# 19/08/2025, 19-08-2025 (Tag zuerst) und 2025/08/19.
 _DATE_SEP = re.compile(r"(?<![\d./-])(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?![\d/-])")
 _DATE_YMD_SLASH = re.compile(r"(?<!\d)(\d{4})/(\d{1,2})/(\d{1,2})(?!\d)")
-# Monat + Jahr ohne Tag („Dezember 2019“, „12/2019“, „12.2019“): stützt ein Modelldatum im selben Monat.
+# Monat + Jahr ohne Tag („August 2016“, „08/2016“, „08.2016“): stützt ein Modelldatum im selben Monat.
 _MONTH_TXT = re.compile(r"\b(" + "|".join(sorted(MONATE, key=len, reverse=True)) + r")\.?\s*(\d{4})\b", re.I)
 _MONTH_NUM = re.compile(r"(?<![\d./-])(\d{1,2})[./](\d{4})(?![\d./-])")
 _IBAN = re.compile(r"\bDE\d{2}(?:\s?\d{4}){4}\s?\d{2}\b")
 _AMOUNT = re.compile(r"(?<![\d.,])(\d{1,3}(?:\.\d{3})*,\d{2})\s?(?:€|EUR)|(?:€|EUR)\s?(\d{1,3}(?:\.\d{3})*,\d{2})")
 _DATE_LABEL = re.compile(r"(datum|vom|ausgestellt|rechnungsdatum|bescheiddatum|erstellt am|den)\s*[:.,]?\s*$", re.I)
-# Ortsdatum am Zeilenanfang: „Musterstadt, 07.04.2020“, „Bad Beispiel, den 15.02.2019“,
+# Ortsdatum am Zeilenanfang: „Musterstadt, 29.08.2013“, „Bad Beispiel, den 21.08.2013“,
 # „Ausgestellt in Musterstadt am 11. April 2019“.
 _ORTSDATUM = re.compile(r"(?:(?:^|\n)[ \t]*[A-ZÄÖÜ][a-zäöüß]+(?:[-. ][A-ZÄÖÜ]?[a-zäöüß.]+){0,2},[ \t]*(?:den[ \t]*)?"
                         r"|[Aa]usgestellt in [A-ZÄÖÜ][\w.\- ]{1,30} am[ \t]*)\Z")
@@ -179,7 +179,7 @@ class Extraction:
     type_hints: list[str] = field(default_factory=list)
     bad_dates: set = field(default_factory=set)
     months: set = field(default_factory=set)  # (Jahr, Monat) ohne Tag
-    period_dates: set = field(default_factory=set)  # Daten aus Zeiträumen („01.01.2023 – 31.12.2023“)
+    period_dates: set = field(default_factory=set)  # Daten aus Zeiträumen („01.07.2013 – 30.06.2014“)
     line_start_dates: list = field(default_factory=list)  # Datum am Zeilenanfang (Buchungsspalte)  # nur als Geburtsdatum, Formularstand o. Ä. im Text
     chars: int = 0
 
@@ -265,7 +265,7 @@ def find_dates(text: str, bad: set | None = None, ort: list | None = None, vom: 
                 continue
             good.add(dt)
             if _ORTSDATUM.search(before[-40:]) and not ort_gesetzt:
-                labeled, ort_gesetzt = dt, True  # „Musterstadt, 07.04.2020“ ist das Briefdatum
+                labeled, ort_gesetzt = dt, True  # „Musterstadt, 29.08.2013“ ist das Briefdatum
                 if ort is not None:
                     ort.append(dt)
             elif labeled is None and _DATE_LABEL.search(before[-30:]):
@@ -297,7 +297,7 @@ def find_dates(text: str, bad: set | None = None, ort: list | None = None, vom: 
                 continue
             good.add(dt)
             if _ORTSDATUM.search(before[-40:]) and not ort_gesetzt:
-                labeled, ort_gesetzt = dt, True  # „Musterstadt, 07.04.2020“ ist das Briefdatum
+                labeled, ort_gesetzt = dt, True  # „Musterstadt, 29.08.2013“ ist das Briefdatum
                 if ort is not None:
                     ort.append(dt)
             elif labeled is None and _DATE_LABEL.search(before[-30:]):
@@ -316,10 +316,10 @@ def find_dates(text: str, bad: set | None = None, ort: list | None = None, vom: 
 
 
 def find_months(text: str) -> set[tuple[int, int]]:
-    """(Jahr, Monat) aller Monatsangaben ohne Tag, z. B. „Dezember 2019“ oder „12/2019“."""
+    """(Jahr, Monat) aller Monatsangaben ohne Tag, z. B. „August 2016“ oder „08/2016“."""
     out = set()
     def bad(m) -> bool:
-        # „Stand 03/2022“, „Formular 01.2021“: Formularstand ist kein Dokumentdatum.
+        # „Stand 09/2013“, „Formular 09.2012“: Formularstand ist kein Dokumentdatum.
         return "monat_stand" not in RULES_OFF and bool(_DATE_BAD_CTX.search(_ctx_before(text, m.start())))
 
     for m in _MONTH_TXT.finditer(text):
@@ -380,7 +380,7 @@ def extract(text: str) -> Extraction:
     for m in _LINE_START_DATE.finditer(text):
         y = m.group(3)
         if not y:
-            continue  # „01.10.“ ohne Jahr: Jahr unbekannt, lieber nicht raten
+            continue  # „19.08.“ ohne Jahr: Jahr unbekannt, lieber nicht raten
         dt = _mkdate(int(y), int(m.group(2)), int(m.group(1)))
         if dt:
             ex.line_start_dates.append(dt)

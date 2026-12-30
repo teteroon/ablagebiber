@@ -1034,7 +1034,7 @@ class Classifier:
                 issues = [*issues, "datum_ersetzt"]
                 d = None
             elif (d.year, d.month) in ex.months:
-                # Nur Monat und Jahr im Text (z. B. Zeugnis „Dezember 2019“): Modelldatum behalten,
+                # Nur Monat und Jahr im Text (z. B. Zeugnis „August 2016“): Modelldatum behalten,
                 # aber als unsicher markieren.
                 issues = [*issues, "datum_nur_monat"]
             elif not ex.dates:
@@ -1064,7 +1064,7 @@ class Classifier:
             d = ex.labeled_date
         if (ex.ortsdatum and d != ex.ortsdatum and "ortsdatum" not in RULES_OFF
                 and doc_type not in ("Kontoauszug", "Kreditkartenabrechnung", "Depot", "Lohnschein")):
-            # „Musterstadt, 07.04.2020“ ist das Ausstellungsdatum, auch wenn das Modell ein anderes Textdatum wählt.
+            # „Musterstadt, 29.08.2013“ ist das Ausstellungsdatum, auch wenn das Modell ein anderes Textdatum wählt.
             issues = [*issues, "datum_aus_ortsdatum"]
             d = ex.ortsdatum
         if d is None and not ex.labeled_date and ex.latest_good_date() and "datum_bild_weich" not in RULES_OFF:
@@ -1088,7 +1088,7 @@ class Classifier:
         am = _ABRECHNUNGSMONAT.search(full[:2000]) if doc_type == "Lohnschein" else None
         am_txt = _ABRECHNUNGSMONAT_TXT.search(full[:2000]) if doc_type == "Lohnschein" and not am else None
         if (am or am_txt) and "lohn_monatsende" not in RULES_OFF:
-            # „Abrechnung 11.2020“ / „Bezüge für März 2019“: Dokumentdatum ist das Ende des Abrechnungsmonats.
+            # „Abrechnung 09.2022“ / „Bezüge für August 2022“: Dokumentdatum ist das Ende des Abrechnungsmonats.
             try:
                 if am:
                     monat_erster = date(int(am.group(2)), int(am.group(1)), 1)

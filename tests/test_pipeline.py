@@ -151,10 +151,10 @@ def _clf_for(llm, tmp_path):
 
 
 _LOHN = {"begruendung": "Lohnabrechnung", "dokumenttyp": "Lohnschein", "absender": "Beispielwerke",
-         "institution": "Beispielwerke", "kurzname": "Lohnabrechnung Januar 2023",
-         "dokumentdatum": "2023-01-31", "periode": "Januar 2023", "personen": [],
+         "institution": "Beispielwerke", "kurzname": "Lohnabrechnung August 2022",
+         "dokumentdatum": "2022-08-31", "periode": "August 2022", "personen": [],
          "steuerrelevant": False, "konfidenz": 0.7}
-_TEXT = ["Beispielwerke Entgeltabrechnung Januar 2023 Lohn Brutto Netto Abrechnungsmonat"]
+_TEXT = ["Beispielwerke Entgeltabrechnung August 2022 Lohn Brutto Netto Abrechnungsmonat"]
 
 
 def test_eskalation_einig_bleibt_trotz_mittlerer_konfidenz(tmp_path):
@@ -187,7 +187,7 @@ def test_ablage_gedaechtnis_bevorzugt_belegten_arbeitgeber(tmp_path):
     mem = FilingMemory()
     paths = [f"Lohn und Steuer/2024/Lohnabrechnung Erika Beispielwerke {m} 2024 - 15.0{i}.2024.pdf"
              for i, m in enumerate(["Januar", "Februar", "März"], 1)]
-    paths.append("Institutionen/2024/Schreiben Minijob-Zentrale - 04.03.2024.pdf")
+    paths.append("Institutionen/2024/Schreiben Minijob-Zentrale - 27.08.2024.pdf")
     mem.build(paths, inst, exclude={paths[0]})
     assert mem.evidence("Lohn und Steuer", "Beispielwerke") == 2
     assert mem.prefer("Lohn und Steuer", "Minijob-Zentrale", ["Minijob-Zentrale", "Beispielwerke"]) == "Beispielwerke"
@@ -196,7 +196,7 @@ def test_ablage_gedaechtnis_bevorzugt_belegten_arbeitgeber(tmp_path):
 
 
 def test_kontoauszug_personen_nur_aus_kopf(tmp_path):
-    head = "Sparkasse Musterstadt Herrn Max Mustermann Hauptstr. 1 Kontoauszug 10/2025 Buchungstag Wert Vorgang "
+    head = "Sparkasse Musterstadt Herrn Max Mustermann Hauptstr. 1 Kontoauszug 8/2025 Buchungstag Wert Vorgang "
     rows = "\n" + "\n".join(f"Buchung {i} Überweisung Taschengeld Mia Mustermann 10,00" for i in range(80))
     ans = dict(ANSWER, personen=["Max", "Mia"])
     clf = Classifier(FakeLLM(ans), Institutions(DB(tmp_path / "p.db")))
@@ -298,17 +298,17 @@ def test_ablage_gedaechtnis_deutlich_besser_belegt_gewinnt(tmp_path):
 
 
 def test_kontoauszug_name_nach_kontostand_im_kopf(tmp_path):
-    text = ("Sparkasse Beispielland Kontoauszug 5/2021 Kontostand alt 100,00\nBlatt 1\n" + "x " * 200 +
-            "\nHerrn\nMax Mustermann\nHauptstr. 1\n01.05.2021 Gutschrift Mia Mustermann 5,00\n17.05.2021 Lastschrift 3,00")
-    ans = dict(ANSWER, personen=["Max", "Mia"], dokumentdatum="2021-05-12")
+    text = ("Sparkasse Beispielland Kontoauszug 8/2022 Kontostand alt 987,00\nBlatt 1\n" + "x " * 200 +
+            "\nHerrn\nMax Mustermann\nHauptstr. 1\n02.08.2022 Gutschrift Mia Mustermann 6,54\n23.08.2022 Lastschrift 3,21")
+    ans = dict(ANSWER, personen=["Max", "Mia"], dokumentdatum="2022-08-11")
     clf = Classifier(FakeLLM(ans), Institutions(DB(tmp_path / "q.db")))
     got = asyncio.run(clf.classify([text]))
-    assert got.personen == ["Max"] and got.doc_date.isoformat() == "2021-05-17"
+    assert got.personen == ["Max"] and got.doc_date.isoformat() == "2022-08-23"
 
 
 def test_pruefer_setzt_nur_pruefen(tmp_path):
     """Prüfer-Modell ändert das Ergebnis nicht, markiert aber bei Widerspruch."""
-    text = "Sparkasse Musterstadt Herrn Max Mustermann Kontoauszug 10/2025 vom 31.10.2025"
+    text = "Sparkasse Musterstadt Herrn Max Mustermann Kontoauszug 8/2025 vom 29.08.2025"
     other = dict(ANSWER, dokumenttyp="Rechnung", personen=["Max"])
     llm = FakeLLM(ANSWER, second=other)
     clf = Classifier(llm, Institutions(DB(tmp_path / "c.db")), check_model="pruefer:1", threshold=0.0)
@@ -321,7 +321,7 @@ def test_pruefer_setzt_nur_pruefen(tmp_path):
 
 def test_mehrheitsentscheid(tmp_path):
     """Drei Durchläufe: der Typ mit Mehrheit gewinnt, Uneinigkeit setzt Prüfen."""
-    text = "Sparkasse Musterstadt Herrn Max Mustermann Kontoauszug 10/2025 vom 31.10.2025"
+    text = "Sparkasse Musterstadt Herrn Max Mustermann Kontoauszug 8/2025 vom 29.08.2025"
 
     class Seq(FakeLLM):
         async def chat_json(self, system, user, schema, model=None, retries=2, num_ctx=None, seed=7, temperature=0, images=None, **kw):
@@ -336,7 +336,7 @@ def test_mehrheitsentscheid(tmp_path):
 
 
 def test_person_aus_anrede(tmp_path):
-    text = "Muster Versicherung AG\nHerrn\nMustermann\nHauptstr. 1\nSehr geehrter Herr Mustermann, anbei Ihr Angebot vom 03.03.2025"
+    text = "Muster Versicherung AG\nHerrn\nMustermann\nHauptstr. 1\nSehr geehrter Herr Mustermann, anbei Ihr Angebot vom 21.08.2025"
     ans = dict(ANSWER, dokumenttyp="Versicherungsvertrag", personen=[], institution="Muster Versicherung")
     clf = Classifier(FakeLLM(ans), Institutions(DB(tmp_path / "a.db")))
     got = asyncio.run(clf.classify([text]))
@@ -344,9 +344,9 @@ def test_person_aus_anrede(tmp_path):
 
 
 def test_lohnschein_abrechnungsmonat(tmp_path):
-    text = "Muster GmbH\nHerrn Max Mustermann\nAbrechnung 11.2020\nBrutto 1.000,00 Netto 800,00"
+    text = "Muster GmbH\nHerrn Max Mustermann\nAbrechnung 09.2022\nBrutto 9.876,00 Netto 6.543,00"
     ans = dict(ANSWER, dokumenttyp="Lohnschein", dokumentdatum="", personen=["Max"], institution="Muster GmbH")
     clf = Classifier(FakeLLM(ans), Institutions(DB(tmp_path / "l.db")))
     got = asyncio.run(clf.classify([text]))
     from datetime import date
-    assert got.doc_date == date(2020, 11, 30) and got.personen == ["Max"]
+    assert got.doc_date == date(2022, 9, 30) and got.personen == ["Max"]

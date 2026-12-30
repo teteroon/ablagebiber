@@ -390,7 +390,7 @@ def _clf(tmp_path, answer):
 
 
 def test_e2_no_date_in_text_drops_model_date_and_flags(tmp_path):
-    clf = _clf(tmp_path, dict(ANSWER, dokumenttyp="Rechnung", periode="", dokumentdatum="2025-05-05",
+    clf = _clf(tmp_path, dict(ANSWER, dokumenttyp="Rechnung", periode="", dokumentdatum="2025-08-19",
                               institution="Stadtwerke Musterstadt", absender="Stadtwerke Musterstadt"))
     c = asyncio.run(clf.classify([BRIEF]))
     assert c.doc_date is None and "datum_ohne_beleg" in c.issues
@@ -424,9 +424,9 @@ def test_e6_keyword_boundaries():
 
 def test_e3_stand_needs_word_boundary():
     from ablagebiber.extract import extract
-    ex = extract("Abstand zum Nachbarn 3 m, Brief vom 12.05.2026")
+    ex = extract("Abstand zum Nachbarn 3 m, Brief vom 23.09.2025")
     assert ex.dates and not ex.bad_dates
-    assert extract("Stand 01.01.2020\nBrief vom 12.05.2026").bad_dates
+    assert extract("Stand 08.10.2018\nBrief vom 23.09.2025").bad_dates
 
 
 def test_e7_contract_folder_reused(tmp_path):
@@ -465,19 +465,19 @@ def test_datum_schreibweisen_und_monat():
     """weitere Schreibweisen und Monat ohne Tag stützen das Modelldatum."""
     from datetime import date
     from ablagebiber.extract import extract
-    assert extract("Datum 14/03/2026").dates == [date(2026, 3, 14)]
-    assert extract("Musterdorf, 14.März 2026").dates == [date(2026, 3, 14)]
-    ex = extract("geb. 01/01/1990 Datum 01-02-2024")
-    assert date(1990, 1, 1) in ex.bad_dates and date(2024, 2, 1) not in ex.bad_dates
-    assert extract("Zeugnis Dezember 2019").months == {(2019, 12)}
-    assert extract("Datum 14/03/2026").months == set()
+    assert extract("Datum 19/08/2025").dates == [date(2025, 8, 19)]
+    assert extract("Musterdorf, 19.August 2025").dates == [date(2025, 8, 19)]
+    ex = extract("geb. 09/09/1999 Datum 07-08-2023")
+    assert date(1999, 9, 9) in ex.bad_dates and date(2023, 8, 7) not in ex.bad_dates
+    assert extract("Zeugnis August 2016").months == {(2016, 8)}
+    assert extract("Datum 19/08/2025").months == set()
 
 
 def test_modelldatum_im_monat_bleibt(tmp_path):
-    clf = _clf(tmp_path, dict(ANSWER, dokumenttyp="Zeugnis", periode="", dokumentdatum="2019-12-20",
+    clf = _clf(tmp_path, dict(ANSWER, dokumenttyp="Zeugnis", periode="", dokumentdatum="2016-08-22",
                               institution="Stadtwerke Musterstadt", absender="Stadtwerke Musterstadt"))
-    c = asyncio.run(clf.classify([BRIEF + "Zeugnis für das Schuljahr, Dezember 2019\n"]))
-    assert c.doc_date.isoformat() == "2019-12-20" and "datum_nur_monat" in c.issues and c.needs_review
+    c = asyncio.run(clf.classify([BRIEF + "Zeugnis für das Schuljahr, August 2016\n"]))
+    assert c.doc_date.isoformat() == "2016-08-22" and "datum_nur_monat" in c.issues and c.needs_review
 
 
 @needs_tess
@@ -486,12 +486,12 @@ def test_dateiname_beeinflusst_einordnung_nicht(tmp_path):
     gleiche Prompts und gleiches Ergebnis."""
     img = jpeg_bytes(text_image(LETTER))
     results = []
-    for name in ("scan.jpg", "Arztbrief Erika AOK 2019 - 01.01.2019.jpg"):
+    for name in ("scan.jpg", "Arztbrief Erika AOK 2016 - 19.08.2016.jpg"):
         cfg, db, br, llm, pipe, idx = setup(tmp_path / name.split(".")[0][:8])
         br.fs["inbox"][name] = img
         out = asyncio.run(pipe.process({"path": name}))
         prompts = [c["user"] for c in llm.calls]
-        assert not any("Arztbrief" in p or "AOK" in p or "2019" in p for p in prompts)
+        assert not any("Arztbrief" in p or "AOK" in p or "2016" in p for p in prompts)
         c = out.classification
         results.append((prompts, c["doc_type"], c["personen"], c["institution"], c["doc_date"],
                         out.target.rsplit("/", 1)[0]))
@@ -511,8 +511,8 @@ def test_typregeln_bescheid_und_beendigung():
 
 def test_formularstand_ist_kein_monatsbeleg():
     from ablagebiber.extract import find_months
-    assert (2022, 3) not in find_months("Formular S123 Stand 03/2022")
-    assert (2019, 12) in find_months("Musterdorf, im Dezember 2019")
+    assert (2013, 9) not in find_months("Formular S123 Stand 09/2013")
+    assert (2016, 8) in find_months("Musterdorf, im August 2016")
 
 
 def test_beitragsrechnung_bleibt_beim_versicherer():
@@ -545,7 +545,7 @@ def test_steuer_hausregeln():
     assert steuer_from_text("Bescheid", "Familienkasse Nord. Bescheid über Kindergeld")
     assert steuer_from_text("Versicherungsnachtrag", "Muster Kfz-Versicherung Beitragsrechnung 2024")
     assert not steuer_from_text("Versicherungsnachtrag", "Hausrat Beitragsrechnung 2024")
-    assert steuer_from_text("Befund", "Zahnarztpraxis. Rechnung nach GOZ. Rechnungsbetrag 120,50 EUR")
+    assert steuer_from_text("Befund", "Zahnarztpraxis. Rechnung nach GOZ. Rechnungsbetrag 987,65 EUR")
     assert not steuer_from_text("Befund", "Laborbefund Blutbild unauffällig")
 
 
@@ -553,10 +553,10 @@ def test_runde4_regeln():
     from ablagebiber.classifier import type_rules
     from ablagebiber.extract import repair_ocr, statement_date
     from datetime import date
-    assert repair_ocr("Betrag EUR 16.05.20 17 Miete") == "Betrag EUR 16.05.2017 Miete"
-    assert repair_ocr("vom 1 7.05.2018 bis") == "vom 17.05.2018 bis"
-    assert repair_ocr("am 16.05.20 um 17,50 EUR") == "am 16.05.20 um 17,50 EUR"
-    assert statement_date("Sparkasse Kontoauszug vom 27.04.2018 Seite 1") == date(2018, 4, 27)
+    assert repair_ocr("Betrag EUR 22.08.20 13 Miete") == "Betrag EUR 22.08.2013 Miete"
+    assert repair_ocr("vom 1 9.08.2013 bis") == "vom 19.08.2013 bis"
+    assert repair_ocr("am 22.08.20 um 13,57 EUR") == "am 22.08.20 um 13,57 EUR"
+    assert statement_date("Sparkasse Kontoauszug vom 23.08.2013 Seite 1") == date(2013, 8, 23)
     assert type_rules("Behoerdenschreiben", "Rechtsanwälte Müller & Partner, Ihr Zeichen")[0] == "Persoenliches"
     assert type_rules("Bescheid", "Ev.-Luth. Kirchgemeinde Musterdorf")[0] == "Sonstiges"
     assert type_rules("Schulungsunterlagen", "Urkunde für die Teilnahme")[0] == "Persoenliches"
@@ -576,7 +576,7 @@ def test_runde5_regeln():
 def test_runde6_regeln():
     from ablagebiber.classifier import type_rules
     from ablagebiber.extract import repair_ocr
-    assert repair_ocr("16.05.20\n17 24.07.") == "16.05.2017 24.07."
+    assert repair_ocr("22.08.20\n13 26.09.") == "22.08.2013 26.09."
     assert type_rules("Mahnung", "Sparkasse Musterstadt. Rücklastschrift Versicherungsbeitrag Allianz Versicherung")[0] == "Mahnung"
     assert type_rules("Schulungsunterlagen", "Heilmittelverordnung Physiotherapie")[0] == "Rezept"
 
@@ -589,7 +589,7 @@ def test_runde7_regeln():
     assert type_rules("Befund", "Praxis. Sehr geehrte Frau Kollegin, wir berichten über unsere Patientin")[0] == "Arztbrief"
     assert type_rules("Behoerdenschreiben", "Antrag auf Befreiung von der Rentenversicherungspflicht SGB VI")[0] == "Sozialversicherung"
     assert type_rules("Behoerdenschreiben", "Muster GmbH. Ihr Antrag auf Elternzeit. Geschäftsführer: X, HRB 123")[0] == "Persoenliches"
-    assert steuer_from_text("Steuererklaerung", "Gewinn - und Verlustrechnung 01.01.2023 - 31.12.2023")
+    assert steuer_from_text("Steuererklaerung", "Gewinn - und Verlustrechnung 01.01.2013 - 31.12.2013")
     assert not steuer_from_text("Befund", "Kieferorthopädie Praxis. Kostenaufstellung des Behandlungsplans. Rechnung vierteljährlich")
 
 
@@ -622,42 +622,42 @@ def test_datum_reparatur_und_zeitraum():
     assert repair_ocr("am 1O.O6.2O24") == "am 10.06.2024"
     assert repair_ocr("Datum: 1 2.06.2024") == "Datum: 12.06.2024"
     assert repair_ocr("Tel 12.34.5678") == "Tel 12.34.5678"
-    ex = extract("Datum: 14.06.2012\nAbrechnungszeitraum 01.01.2011 - 31.12.2011")
-    assert date(2011, 1, 1) in ex.period_dates and ex.labeled_date == date(2012, 6, 14)
+    ex = extract("Datum: 21.08.2014\nAbrechnungszeitraum 01.07.2013 - 30.06.2014")
+    assert date(2013, 7, 1) in ex.period_dates and ex.labeled_date == date(2014, 8, 21)
 
 
 def test_datum_runde_t():
     from datetime import date
     from ablagebiber.extract import repair_ocr, statement_date, extract
-    assert repair_ocr("Befunddatum: 05.042022") == "Befunddatum: 05.04.2022"
+    assert repair_ocr("Befunddatum: 09.082013") == "Befunddatum: 09.08.2013"
     assert repair_ocr("Konto 1234.2019") == "Konto 1234.2019"
-    assert repair_ocr("Bezüge für März 2 01 4") == "Bezüge für März 2014"
-    assert statement_date("Saldo der Vorabrechnung vom 15.01.2024\nKreditkartenabrechnung vom 15.02.2024") == date(2024, 2, 15)
-    assert date(2015, 1, 1) in extract("Max, geborcn am 01.01.2015\nDatum 05.05.2019").bad_dates
+    assert repair_ocr("Bezüge für August 2 01 3") == "Bezüge für August 2013"
+    assert statement_date("Saldo der Vorabrechnung vom 18.08.2022\nKreditkartenabrechnung vom 18.09.2022") == date(2022, 9, 18)
+    assert date(2009, 9, 9) in extract("Max, geborcn am 09.09.2009\nDatum 26.08.2013").bad_dates
 
 
 def test_datum_runde_u():
     from datetime import date
     from ablagebiber.extract import find_dates
-    assert find_dates("Bereitstellungszinsen ab dem 01.07.2020\nNeustadt, 07.04.2020")[1] == date(2020, 4, 7)
-    assert find_dates("Bestätigung vom 17.03.2016\nMusterstadt, den 31.03.2016")[1] == date(2016, 3, 31)
-    assert find_dates("eb. am: 06.03.2020\nDatum: 19.09.2024")[1] == date(2024, 9, 19)
-    assert find_dates("Rechnung vom 01.04.2020\nBetrag 1.234,00, 23.05.2020")[1] == date(2020, 4, 1)
+    assert find_dates("Bereitstellungszinsen ab dem 01.12.2013\nNeustadt, 29.08.2013")[1] == date(2013, 8, 29)
+    assert find_dates("Bestätigung vom 12.09.2013\nMusterstadt, den 24.09.2013")[1] == date(2013, 9, 24)
+    assert find_dates("eb. am: 09.09.2009\nDatum: 27.08.2013")[1] == date(2013, 8, 27)
+    assert find_dates("Rechnung vom 28.08.2013\nBetrag 9.876,00, 25.09.2013")[1] == date(2013, 8, 28)
 
 
 def test_depot_erwaehnt_steuerbescheinigung_nicht_steuerrelevant():
     from ablagebiber.classifier import steuer_from_text
-    assert not steuer_from_text("Depot", "Depotauszug zum 31.12.2020\n" + "x" * 800 + "\nIhre Jahressteuerbescheinigung folgt.")
+    assert not steuer_from_text("Depot", "Depotauszug zum 30.09.2013\n" + "x" * 800 + "\nIhre Jahressteuerbescheinigung folgt.")
 
 
 def test_datum_runde_v():
     from datetime import date
     from ablagebiber.extract import extract
-    e = extract("Voraussichtlicher Übergabetermin 24.05.2017\nAltstadt, 16.05.2017")
-    assert e.ortsdatum == date(2017, 5, 16) and date(2017, 5, 24) in e.bad_dates
-    assert extract("Versicherungsablauf: 01.01.2023\nAusgestellt in Musterstadt am 11. April 2019").ortsdatum == date(2019, 4, 11)
+    e = extract("Voraussichtlicher Übergabetermin 30.08.2013\nAltstadt, 22.08.2013")
+    assert e.ortsdatum == date(2013, 8, 22) and date(2013, 8, 30) in e.bad_dates
+    assert extract("Versicherungsablauf: 30.09.2016\nAusgestellt in Musterstadt am 21. August 2013").ortsdatum == date(2013, 8, 21)
     assert date(1980, 1, 1) in extract("Gburtsdatum: 01.01.1980").bad_dates
-    assert date(2021, 5, 11) in extract("Rückgabe bis zum 11.05.2021").bad_dates
+    assert date(2013, 9, 26) in extract("Rückgabe bis zum 26.09.2013").bad_dates
 
 
 def test_datum_bildrueckfall_nimmt_nur_ausstellung_und_kein_geburtsdatum(monkeypatch):
@@ -667,8 +667,8 @@ def test_datum_bildrueckfall_nimmt_nur_ausstellung_und_kein_geburtsdatum(monkeyp
 
     class FakeLLM:
         async def chat_json(self, *a, **k):
-            return SimpleNamespace(data={"daten": [{"datum": "2019-11-03", "art": "ausstellung"},
-                                                   {"datum": "2025-02-14", "art": "stempel"},
+            return SimpleNamespace(data={"daten": [{"datum": "2013-09-27", "art": "ausstellung"},
+                                                   {"datum": "2022-08-23", "art": "stempel"},
                                                    {"datum": "2026-01-01", "art": "frist"}]})
     clf = Classifier.__new__(Classifier)
     clf.llm = FakeLLM()
@@ -677,40 +677,40 @@ def test_datum_bildrueckfall_nimmt_nur_ausstellung_und_kein_geburtsdatum(monkeyp
     import ablagebiber.classifier as m
     from PIL import Image
     monkeypatch.setattr(m, "render_page", lambda *a: Image.new("RGB", (10, 10)))
-    asyncio.run(clf._datum_fallback(b"%PDF", c, {date(2019, 11, 3)}))
-    assert c.doc_date == date(2025, 2, 14) and "datum_aus_bild" in c.issues
+    asyncio.run(clf._datum_fallback(b"%PDF", c, {date(2013, 9, 27)}))
+    assert c.doc_date == date(2022, 8, 23) and "datum_aus_bild" in c.issues
 
 
 def test_datum_runde_w():
     from datetime import date
     from ablagebiber.extract import extract, statement_date
-    e = extract("Bedingungen Kraftfahrzeuge (Stand 01/2016).\n\nAltstadt, 16.05.2017")
-    assert e.ortsdatum == date(2017, 5, 16) and not e.bad_dates
-    assert extract("(VHB, Stand 03/2018).\n\nAusgestellt in Musterstadt am 11. April 2019").ortsdatum == date(2019, 4, 11)
-    assert date(2019, 7, 9) in extract("Erstzulassung 09.07.2019").bad_dates
-    assert extract("Merkblatt (ESIS) vom 13.02.2020").label_vom
-    assert statement_date("Kontoauszug 3/2018\n12.07. Lastschrift Kreditkartenabrechnung vom 12.03.2018") is None
+    e = extract("Bedingungen Kraftfahrzeuge (Stand 09/2012).\n\nAltstadt, 22.08.2013")
+    assert e.ortsdatum == date(2013, 8, 22) and not e.bad_dates
+    assert extract("(VHB, Stand 09/2012).\n\nAusgestellt in Musterstadt am 21. August 2013").ortsdatum == date(2013, 8, 21)
+    assert date(2013, 8, 20) in extract("Erstzulassung 20.08.2013").bad_dates
+    assert extract("Merkblatt (ESIS) vom 26.08.2013").label_vom
+    assert statement_date("Kontoauszug 9/2013\n26.09. Lastschrift Kreditkartenabrechnung vom 23.09.2013") is None
 
 
 def test_buchungszeile_mit_datum_ist_kein_auszugskopf():
     from ablagebiber.extract import statement_date
-    assert statement_date("Kontoauszug 1/2015\n05.01.   Abrechnung vom 02.01.2015 Kreditkarte") is None
+    assert statement_date("Kontoauszug 8/2013\n27.08.   Abrechnung vom 22.08.2013 Kreditkarte") is None
 
 
 def test_steuer_riester_nur_eigenes_dokument_und_angehaengte_bescheinigung():
     from ablagebiber.classifier import steuer_from_text
-    assert not steuer_from_text("Kontoauszug", "Kontoauszug 3/2021\n01.03. Lastschrift Riester-Beitrag 50,00")
+    assert not steuer_from_text("Kontoauszug", "Kontoauszug 9/2013\n26.09. Lastschrift Riester-Beitrag 98,76")
     assert not steuer_from_text("Behoerdenschreiben", "Stadt Musterdorf\nIhre Anfrage zur Altersvorsorgezulage")
     assert steuer_from_text("Versicherungsvertrag", "Riester-Rentenversicherung\nVertragsübersicht")
-    assert steuer_from_text("Kontoauszug", "Kontoauszug 12/2020\n" + "x\n" * 400 + "Jahressteuerbescheinigung 2020\nKapitalerträge")
+    assert steuer_from_text("Kontoauszug", "Kontoauszug 9/2013\n" + "x\n" * 400 + "Jahressteuerbescheinigung 2013\nKapitalerträge")
     assert not steuer_from_text("Depot", "Depotauszug\n" + "x" * 800 + "\nIhre Jahressteuerbescheinigung folgt.")
 
 
 def test_bildrueckfall_schliesst_vom_und_unbeschriftete_textdaten_aus():
     from datetime import date
     from ablagebiber.extract import extract
-    e = extract("Wir beziehen uns auf unser Gespräch vom 02.06.2026.\nSatzung vom 14.12.2020")
-    assert e.vom_dates == {date(2026, 6, 2), date(2020, 12, 14)}
+    e = extract("Wir beziehen uns auf unser Gespräch vom 24.09.2025.\nSatzung vom 29.08.2013")
+    assert e.vom_dates == {date(2025, 9, 24), date(2013, 8, 29)}
 
 
 def test_rentenauskunft_braucht_beleg_im_kopf():
