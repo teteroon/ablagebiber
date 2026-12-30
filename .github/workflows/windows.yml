@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install pytest aiohttp rapidfuzz
+      - run: pip install -r ablagebiber/requirements.txt pytest
       - name: Bridge auf echtem Windows testen
         run: python -m pytest -q tests/test_bridge.py tests/test_bridge_windows.py
       - name: Paket bauen

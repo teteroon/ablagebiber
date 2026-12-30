@@ -171,6 +171,7 @@ def test_cloud_only_files_are_fetched_only_in_the_inbox(server, monkeypatch):
         assert r.read() == b"A" and fetched == ["neu.pdf", "alt.pdf"]
 
 
+@pytest.mark.skipif(b.WINDOWS, reason="Ordner der OneDrive-App auf dem Mac")
 def test_choose_onedrive_as_place(tmp_path, monkeypatch):
     cloud = tmp_path / "CloudStorage"
     monkeypatch.setattr(b, "CLOUD_STORAGE", cloud)
