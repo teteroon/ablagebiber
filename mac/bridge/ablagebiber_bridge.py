@@ -19,6 +19,7 @@ import os
 import plistlib
 import re
 import shutil
+import socketserver
 import subprocess
 import sys
 import tempfile
@@ -712,6 +713,14 @@ def make_handler(bridge: Bridge):
     return H
 
 
+class Server(ThreadingHTTPServer):
+    """Ohne die Namensauflösung der Standardbibliothek beim Start: Sie kann über eine Minute hängen."""
+
+    def server_bind(self) -> None:
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def main() -> None:
     CONF_DIR.mkdir(parents=True, exist_ok=True)
     (CONF_DIR / "logs").mkdir(exist_ok=True)
@@ -723,7 +732,7 @@ def main() -> None:
     bridge = Bridge(cfg, load_token())
     for root in bridge.roots.values():
         root.mkdir(parents=True, exist_ok=True)
-    srv = ThreadingHTTPServer((cfg["host"], int(cfg["port"])), make_handler(bridge))
+    srv = Server((cfg["host"], int(cfg["port"])), make_handler(bridge))
     log.info("Ablagebiber-Bridge %s auf %s:%s, Wurzeln %s", VERSION, cfg["host"], cfg["port"], cfg["roots"])
     srv.serve_forever()
 

@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   dmg:
-    runs-on: macos-latest
+    runs-on: macos-26-intel  # die arm64-Rechner von GitHub sind oft über Stunden belegt
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,8 +17,7 @@ jobs:
         run: |
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --quiet xattr
           HOME=/tmp/home ABLAGEBIBER_BRIDGE_TOKEN=ci-test-token /tmp/venv/bin/python mac/bridge/ablagebiber_bridge.py &
-          sleep 3
-          curl -fsS http://127.0.0.1:8765/v1/health
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors --max-time 5 http://127.0.0.1:8765/v1/health
           curl -fsS -H "Authorization: Bearer ci-test-token" http://127.0.0.1:8765/v1/health
           kill %1
       - name: DMG bauen
