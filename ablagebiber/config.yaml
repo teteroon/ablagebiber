@@ -3,6 +3,7 @@ version: "1.0.0"
 slug: ablagebiber
 description: Sortiert Scans, PDFs und Fotos automatisch in deine Ablage (OCR lokal, Einordnung per Sprachmodell).
 url: https://github.com/teteroon/ablagebiber
+image: ghcr.io/teteroon/ablagebiber
 arch:
   - aarch64
   - amd64

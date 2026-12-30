@@ -1,7 +1,12 @@
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
+
+# Nie nach /data schreiben (auf CI-Rechnern nicht erlaubt); muss vor dem ersten Import stehen.
+os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="ablagebiber-test-"))
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ablagebiber" / "app"))

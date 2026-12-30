@@ -57,16 +57,23 @@ def seed(w: Worker) -> None:
         db.run(ts=now - i * 86400 * 3 - rnd.randint(0, 80000), file=f"Scan_{i:03d}.pdf", target=f"{folder}/{fname}",
                doc_type=t, folder=folder, institution=inst, personen=pers, confidence=round(rnd.uniform(0.8, 0.98), 2),
                escalated=int(rnd.random() < 0.25), model="mistral-small-latest", ocr_s=rnd.uniform(3, 20),
-               llm_s=rnd.uniform(15, 45), total_s=rnd.uniform(25, 70), mode="shadow", outcome="proposed")
+               llm_s=rnd.uniform(15, 45), total_s=rnd.uniform(25, 70), mode="live", outcome="sorted")
     for i, (t, folder, inst, pers, fname) in enumerate(DEMO):
-        w._remember(Outcome(file=f"Scan_{i:03d}.pdf", outcome="proposed", target=f"{folder}/{fname}",
+        # zwölf von heute, der Rest liegt in den letzten Monaten
+        w._remember(Outcome(file=f"Scan_{i:03d}.pdf", outcome="sorted", target=f"{folder}/{fname}",
                             detail=t, classification={"doc_type": t, "folder": folder, "institution": inst,
                                                       "personen": pers, "steuer": t == "Lohnschein",
-                                                      "confidence": 0.9, "route": "lokal"}).__dict__)
-    w._remember(Outcome(file="Foto_Quittung.heic", outcome="duplicate", detail="Mögliches Duplikat").__dict__)
-    w._remember(Outcome(file="kaputt.pdf", outcome="unprocessable", detail="PDF beschädigt").__dict__)
-    db.error("kaputt.pdf", "Unprocessable", "PDF beschädigt oder verschlüsselt")
-    db.error("Scan_099.pdf", "LLMError", "Anbieter nicht erreichbar (Beispiel)")
+                                                      "confidence": (0.97, 0.94, 0.96, 0.92, 0.95, 0.98, 0.93)[i],
+                                                      "route": "lokal"}).__dict__)
+    for i in range(12):
+        t, folder, inst, pers, fname = DEMO[i % len(DEMO)]
+        db.run(ts=now - i * 60, file=f"Scan_{100 + i:03d}.pdf", target=f"{folder}/{fname}", doc_type=t, folder=folder,
+               institution=inst, personen=pers, confidence=0.95, escalated=0, model="mistral-small-latest",
+               ocr_s=rnd.uniform(3, 12), llm_s=rnd.uniform(4, 12), total_s=rnd.uniform(10, 25), mode="live",
+               outcome="sorted")
+    w.index.load([{"path": f"{folder}/{i:03d} {fname}"} for i in range(212)
+                  for _, folder, _, _, fname in [DEMO[i % len(DEMO)]]])
+    w.budget.add(184_300)
 
 
 async def main() -> None:
@@ -74,7 +81,7 @@ async def main() -> None:
     ap.add_argument("--port", type=int, default=8099)
     args = ap.parse_args()
     tmp = tempfile.TemporaryDirectory()
-    w = Worker(Config(household=[{"name": n} for n in ("Max", "Erika", "Mia", "Ben")]), DB(Path(tmp.name) / "preview.db"))
+    w = Worker(Config(mode="live", llm_monthly_token_limit=2_000_000, household=[{"name": n} for n in ("Max", "Erika", "Mia", "Ben")]), DB(Path(tmp.name) / "preview.db"))
     w.storage = w.pipe.storage = FakeBridge()
     w.llm = FakeLLM()
     w.llm.model = w.cfg.llm_model

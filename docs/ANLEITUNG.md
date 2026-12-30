@@ -2,7 +2,7 @@
 
 ## 1. Installieren
 
-*Einstellungen → Apps → App installieren → ⋮ → Repositories* (ältere Versionen: *Add-ons → Add-on-Store*), `https://github.com/teteroon/ablagebiber` hinzufügen, **Ablagebiber** installieren. Das erste Bauen dauert einige Minuten. Noch nicht starten.
+*Einstellungen → Apps → App installieren → ⋮ → Repositories* (ältere Versionen: *Add-ons → Add-on-Store*), `https://github.com/teteroon/ablagebiber` hinzufügen, **Ablagebiber** installieren. Home Assistant lädt dabei ein fertiges Image. Noch nicht starten.
 
 ## 2. Ablage wählen
 
