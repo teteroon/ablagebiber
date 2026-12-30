@@ -28,12 +28,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(sed -n 's/^version: *"\(.*\)"/\1/p' ablagebiber/config.yaml)
-          cat > notes.md <<NOTES
-          Erste Vorabversion (Beta). Mit echtem Google Drive, echten Sprachmodell-Anbietern und in einer echten
+          # Neuerungen dieser Version aus dem Changelog
+          awk -v v="## $V" '$0==v{on=1;next} /^## /{on=0} on' ablagebiber/CHANGELOG.md > notes.md
+          cat >> notes.md <<NOTES
+
+          Vorabversion (Beta). Mit echtem Google Drive, echten Sprachmodell-Anbietern und in einer echten
           Home-Assistant-Installation ist sie noch nicht erprobt. Starte im Schattenmodus und halte eine Sicherung.
 
-          - Sortiert Scans, PDFs und Fotos per Texterkennung und Sprachmodell (Mistral, OpenAI-kompatibel, Ollama)
-          - Ablage in Google Drive, iCloud Drive (über einen Mac) oder einem Ordner von Home Assistant
           - App installieren: Repository https://github.com/teteroon/ablagebiber in Home Assistant hinzufügen
           - Die DMG-Datei unten brauchst du nur für iCloud. Sie ist nicht signiert, siehe docs/ABLAGE.md
           NOTES

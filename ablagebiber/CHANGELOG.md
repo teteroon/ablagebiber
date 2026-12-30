@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## 1.1.0
 - Vorschläge und abgelegte Dokumente im Panel ändern: Typ, Absender, Personen, Datum, Zeitraum, Bezeichnung und Steuer. Abgelegte Dateien ziehen um.
 - Liste „Prüfen“ mit Vorschau und dem Knopf „Stimmt“.
 - Aus Korrekturen lernen: Regeln je Absender und Typ, sichtbar und löschbar unter „Gelernt“.
