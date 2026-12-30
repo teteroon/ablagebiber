@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   dmg:
-    runs-on: macos-latest
+    runs-on: macos-26-intel  # die arm64-Rechner von GitHub sind oft über Stunden belegt
     steps:
       - uses: actions/checkout@v4
         with:
