@@ -1,0 +1,110 @@
+configuration:
+  mode:
+    name: "Operating mode"
+    description: "shadow = suggestions only. live = documents are filed."
+  storage:
+    name: "Storage"
+    description: "local = folder in Home Assistant, google_drive, mac_bridge = iCloud Drive via a Mac."
+  local_inbox:
+    name: "Inbox folder (local)"
+    description: "Below /share or /media."
+  local_archive:
+    name: "Archive folder (local)"
+    description: "Below /share or /media."
+  gdrive_client_id:
+    name: "Google client ID"
+    description: "OAuth client of type Desktop app."
+  gdrive_client_secret:
+    name: "Google client secret"
+  gdrive_inbox_folder:
+    name: "Inbox folder (Google Drive)"
+    description: "Path below My Drive."
+  gdrive_archive_folder:
+    name: "Archive folder (Google Drive)"
+    description: "Path below My Drive."
+  bridge_url:
+    name: "Bridge address (Mac)"
+    description: "e.g. http://<mac-ip>:8765"
+  bridge_token:
+    name: "Bridge token"
+    description: "From the bridge installation."
+  llm_provider:
+    name: "LLM provider"
+    description: "mistral, openai (or compatible) or ollama."
+  llm_api_key:
+    name: "API key"
+    description: "Your provider's key. Empty for Ollama."
+  llm_base_url:
+    name: "Base URL"
+    description: "Empty = provider default."
+  llm_model:
+    name: "Model"
+    description: "Model name at the provider."
+  llm_escalation_model:
+    name: "Escalation model"
+    description: "Optional, for unsure cases."
+  llm_review_model:
+    name: "Review model"
+    description: "Optional second opinion, doubles cost."
+  llm_num_ctx:
+    name: "Context length"
+    description: "Ollama only."
+  llm_monthly_token_limit:
+    name: "Monthly token limit"
+    description: "0 = unlimited. When reached, documents wait in the inbox."
+  send_images:
+    name: "Send page images"
+    description: "Off: only text is sent to the model."
+  family_name:
+    name: "Family name"
+    description: "Helps to recognise people."
+  household:
+    name: "Household members"
+    description: "First name, former surnames (comma separated), adult (erwachsen) or child (kind), salutation."
+  extra_rules:
+    name: "Own rules"
+    description: "Free text added to the model instructions."
+  tax_tag:
+    name: "Tag tax documents"
+  folder_contracts:
+    name: "Folder name: contracts"
+    description: "Empty = Verträge."
+  folder_statements:
+    name: "Folder name: statements"
+    description: "Empty = Kontoauszüge."
+  folder_payroll_tax:
+    name: "Folder name: payroll and tax"
+    description: "Empty = default."
+  folder_invoices:
+    name: "Folder name: invoices"
+    description: "Empty = default."
+  folder_authorities:
+    name: "Folder name: authorities"
+    description: "Empty = default."
+  folder_health:
+    name: "Folder name: health"
+    description: "Empty = default."
+  folder_personal:
+    name: "Folder name: personal"
+    description: "Empty = default."
+  folder_other:
+    name: "Folder name: other"
+    description: "Empty = default."
+  ocr_languages:
+    name: "OCR languages"
+    description: "e.g. deu+eng"
+  poll_interval_s:
+    name: "Check interval (seconds)"
+  confidence_threshold:
+    name: "Escalation threshold"
+  sonstiges_threshold:
+    name: "Threshold for 'other'"
+  sonstiges_reprocess_days:
+    name: "Recheck 'other' after (days)"
+  sensors:
+    name: "Create HA sensors"
+  notify_service:
+    name: "Notification service"
+    description: "e.g. notify.mobile_app_my_phone; empty = persistent notification."
+  log_level:
+    name: "Log level"

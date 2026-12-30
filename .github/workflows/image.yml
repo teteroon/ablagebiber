@@ -1,0 +1,58 @@
+name: Image
+on:
+  push:
+    branches: [main]
+    paths: ["ablagebiber/**", ".github/workflows/image.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/ablagebiber
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: v
+        run: |
+          echo "version=$(sed -n 's/^version: *"\(.*\)"/\1/p' ablagebiber/config.yaml)" >> "$GITHUB_OUTPUT"
+      - run: |
+          docker build --build-arg BUILD_VERSION=${{ steps.v.outputs.version }} --build-arg BUILD_ARCH=${{ matrix.arch }} \
+            -t "$IMAGE:${{ steps.v.outputs.version }}-${{ matrix.arch }}" ablagebiber
+      - name: Texterkennung im fertigen Image prüfen
+        run: |
+          docker run --rm "$IMAGE:${{ steps.v.outputs.version }}-${{ matrix.arch }}" python3 -c '
+          import asyncio, io
+          from PIL import Image, ImageDraw, ImageFont
+          from ablagebiber import ocr, worker, web
+          img = Image.new("RGB", (1240, 1754), "white")
+          ImageDraw.Draw(img).text((100, 100), "Rechnung Stadtwerke Musterstadt", fill="black", font=ImageFont.load_default(48))
+          buf = io.BytesIO(); img.save(buf, "PNG")
+          res = asyncio.run(ocr.process(buf.getvalue(), ".png"))
+          assert "Stadtwerke" in res.text, res.text
+          print("OK")
+          '
+      - run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker push "$IMAGE:${{ steps.v.outputs.version }}-${{ matrix.arch }}"
+  manifest:
+    needs: build
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/ablagebiber
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          V=$(sed -n 's/^version: *"\(.*\)"/\1/p' ablagebiber/config.yaml)
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$V" -t "$IMAGE:latest" "$IMAGE:$V-amd64" "$IMAGE:$V-aarch64"

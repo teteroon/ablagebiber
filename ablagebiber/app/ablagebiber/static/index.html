@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08130E">
+<title>Ablagebiber</title>
+<style>
+  /* Dunkles Grün, rahmenlose Karten mit Haarlinie */
+  :root {
+    --page:#08130E; --card:rgba(14,26,21,.55); --card2:rgba(20,38,30,.7); --line:rgba(122,216,182,.10);
+    --hair:linear-gradient(90deg,rgba(122,216,182,0),rgba(122,216,182,.35),rgba(122,216,182,0));
+    --text:#E8F1EC; --muted:#8FA89C; --dim:#5F7A6E;
+    --acc:#17A173; --acc2:#7AD8B6; --ok:#7AD8B6; --warn:#E8C27A; --err:#F08A80;
+    --r:20px; --ease:cubic-bezier(.2,.8,.2,1);
+  }
+  * { box-sizing:border-box; }
+  html, body { overflow-x:clip; overscroll-behavior-x:none; }
+  body { margin:0; min-height:100vh; color:var(--text); font:15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 10% -10%, rgba(23,161,115,.16), transparent 60%),
+                radial-gradient(900px 500px at 110% 10%, rgba(122,216,182,.07), transparent 60%), var(--page);
+    background-attachment:fixed; -webkit-font-smoothing:antialiased; }
+  svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+  header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:12px; padding:14px max(18px, env(safe-area-inset-left)) 12px;
+    background:rgba(8,19,14,.72); backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%); }
+  header::after { content:""; position:absolute; left:0; right:0; bottom:0; height:1px; background:var(--hair); }
+  .brand { display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand svg { width:36px; height:36px; flex:none; filter:drop-shadow(0 0 10px rgba(23,161,115,.35)); }
+  .brand h1 { margin:0; font-size:19px; font-weight:700; letter-spacing:-.3px; white-space:nowrap; }
+  .brand h1 b { color:var(--acc2); font-weight:700; }
+  .pills { display:flex; gap:6px; flex-wrap:wrap; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 10px 3px 8px; border-radius:999px; font-size:12px; font-weight:600;
+    background:rgba(143,168,156,.12); color:var(--muted); white-space:nowrap; }
+  .pill::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .pill.ok { background:rgba(122,216,182,.12); color:var(--ok); } .pill.ok::before { box-shadow:0 0 8px var(--ok); animation:pulse 2.4s ease-in-out infinite; }
+  .pill.warn { background:rgba(232,194,122,.12); color:var(--warn); }
+  .pill.err { background:rgba(240,138,128,.13); color:var(--err); }
+  @keyframes pulse { 50% { opacity:.45; } }
+  .spacer { flex:1; }
+  .actions { display:flex; gap:8px; }
+
+  .btn { display:inline-flex; align-items:center; gap:7px; border:0; border-radius:12px; padding:9px 15px; font-family:inherit; font-size:14px; font-weight:600; line-height:1; cursor:pointer;
+    background:var(--acc); color:#fff; box-shadow:0 6px 18px -8px rgba(23,161,115,.8);
+    transition:transform .18s var(--ease), box-shadow .18s var(--ease), background .18s; }
+  .btn:hover { transform:translateY(-1px); box-shadow:0 0 0 1px rgba(122,216,182,.22), 0 8px 22px -8px rgba(23,161,115,.9); }
+  .btn:active { transform:scale(.97); }
+  .btn.sec { background:rgba(122,216,182,.08); color:var(--text); box-shadow:none; }
+  .btn.sec:hover { background:rgba(122,216,182,.14); box-shadow:0 0 0 1px rgba(122,216,182,.22); }
+  .btn.sm { padding:7px 11px; font-size:13px; border-radius:10px; }
+
+  nav { position:sticky; top:62px; z-index:4; display:flex; gap:6px; padding:10px max(14px, env(safe-area-inset-left)); overflow-x:auto; scrollbar-width:none;
+    background:rgba(8,19,14,.6); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+  nav::-webkit-scrollbar { display:none; }
+  nav button { display:inline-flex; align-items:center; gap:7px; background:rgba(122,216,182,.05); border:0; color:var(--muted); padding:8px 14px; border-radius:999px;
+    font-family:inherit; font-size:13.5px; font-weight:600; line-height:1; cursor:pointer; white-space:nowrap; transition:background .2s, color .2s; }
+  nav button:hover { background:rgba(122,216,182,.11); color:var(--text); }
+  nav button.active { background:rgba(23,161,115,.22); color:var(--acc2); box-shadow:inset 0 0 0 1px rgba(122,216,182,.25); }
+  nav button svg.i { width:16px; height:16px; }
+
+  main { padding:18px max(16px, env(safe-area-inset-left)) 40px; max-width:1240px; margin:0 auto; }
+  section { animation:fade .35s var(--ease); }
+  @keyframes fade { from { opacity:0; transform:translateY(6px); } }
+  .sh { display:flex; align-items:center; gap:9px; margin:22px 4px 10px; font-size:12px; font-weight:700; letter-spacing:1.6px; text-transform:uppercase; color:var(--muted); }
+  .sh:first-child { margin-top:4px; }
+  .sh svg.i { color:var(--acc2); filter:drop-shadow(0 0 6px rgba(122,216,182,.55)); width:16px; height:16px; }
+  .sh .muted { text-transform:none; letter-spacing:0; font-weight:500; margin-left:auto; }
+
+  .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); }
+  .cols { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); }
+  .card { position:relative; background:var(--card); border-radius:var(--r); padding:16px 18px; overflow:hidden;
+    box-shadow:0 10px 30px -18px rgba(0,0,0,.7); transition:transform .2s var(--ease), box-shadow .2s var(--ease); }
+  .card::after { content:""; position:absolute; left:16px; right:16px; top:0; height:1px; background:var(--hair); pointer-events:none; }
+  .card h3 { display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:12px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); }
+  .card h3 svg.i { color:var(--acc2); width:15px; height:15px; }
+  .card p { margin:0 0 10px; }
+  .kpi { display:flex; align-items:center; gap:14px; padding:16px; cursor:default; }
+  .kpi:hover { transform:translateY(-2px); box-shadow:0 0 0 1px rgba(122,216,182,.22), 0 14px 30px -18px rgba(0,0,0,.8); }
+  .kpi .ic { width:42px; height:42px; border-radius:14px; display:grid; place-items:center; flex:none; color:var(--c, var(--acc2));
+    background:color-mix(in srgb, var(--c, #7AD8B6) 14%, transparent); }
+  .kpi .ic svg.i { width:21px; height:21px; filter:drop-shadow(0 0 6px color-mix(in srgb, var(--c, #7AD8B6) 60%, transparent)); }
+  .kpi .lb { font-size:12.5px; color:var(--muted); font-weight:500; }
+  .kpi .v { font-size:15px; font-weight:600; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .kpi .v.big { font-size:26px; font-weight:700; letter-spacing:-.5px; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .kpi > div:last-child { min-width:0; }
+
+  .tw { overflow-x:auto; margin:0 -6px; -webkit-overflow-scrolling:touch; }
+  table { width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
+  th, td { text-align:left; padding:9px 8px; vertical-align:top; }
+  th { color:var(--dim); font-weight:700; font-size:11px; letter-spacing:1px; text-transform:uppercase; white-space:nowrap; position:sticky; top:0; }
+  td { border-top:1px solid var(--line); }
+  tr:hover td { background:rgba(122,216,182,.04); }
+  td { overflow-wrap:anywhere; }
+  td:nth-child(2) { min-width:160px; }
+  .tag { white-space:nowrap; }
+  .cl { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  tr.open .cl { -webkit-line-clamp:unset; display:block; }
+  table.stack tr:has(.cl) { cursor:pointer; }
+  td:first-child { white-space:nowrap; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11.5px; font-weight:600; background:rgba(143,168,156,.12); color:var(--muted); }
+  .tag.ok { background:rgba(122,216,182,.12); color:var(--ok); } .tag.warn { background:rgba(232,194,122,.12); color:var(--warn); } .tag.err { background:rgba(240,138,128,.13); color:var(--err); }
+  td.ra { text-align:right; white-space:nowrap; }
+  .tag.rev { background:transparent; box-shadow:inset 0 0 0 1px rgba(232,194,122,.45); color:var(--warn); }
+  .empty { color:var(--dim); padding:14px 4px; font-size:13px; }
+
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .brow { display:grid; grid-template-columns:minmax(0,42%) 1fr 40px; gap:10px; align-items:center; margin:7px 0; font-size:13px; }
+  .brow span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .bar { height:8px; background:rgba(122,216,182,.08); border-radius:999px; overflow:hidden; }
+  .bar > div { height:100%; border-radius:999px; background:linear-gradient(90deg, #17A173, #7AD8B6); box-shadow:0 0 10px rgba(122,216,182,.35);
+    transition:width .6s var(--ease); }
+  .brow .n { color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; }
+
+  input, textarea { background:rgba(0,0,0,.22); color:var(--text); border:0; box-shadow:inset 0 0 0 1px var(--line); border-radius:10px; padding:8px 11px; font:inherit; font-size:13.5px; width:100%;
+    transition:box-shadow .18s; }
+  input:focus, textarea:focus { outline:0; box-shadow:inset 0 0 0 1px rgba(122,216,182,.45), 0 0 0 3px rgba(23,161,115,.18); }
+  .search { position:relative; flex:1; max-width:340px; }
+  .search svg.i { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--dim); width:16px; height:16px; }
+  .search input { padding-left:34px; }
+  #inst td { vertical-align:middle; } #inst input { min-width:140px; }
+  a { color:var(--acc2); text-decoration:none; } a:hover { text-decoration:underline; }
+  .muted { color:var(--muted); } .hidden { display:none !important; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size:12px; white-space:pre-wrap; color:var(--muted); margin:12px 0 0; }
+  .mono:empty { display:none; }
+
+  #toast { position:fixed; left:50%; bottom:max(20px, env(safe-area-inset-bottom)); transform:translate(-50%, 20px); opacity:0; pointer-events:none; z-index:10;
+    display:flex; align-items:center; gap:8px; max-width:min(92vw, 520px); padding:11px 16px; border-radius:14px; font-size:13.5px; font-weight:600;
+    background:rgba(14,30,23,.92); color:var(--ok); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 0 0 1px rgba(122,216,182,.22), 0 12px 30px -10px rgba(0,0,0,.8); transition:opacity .25s var(--ease), transform .25s var(--ease); }
+  #toast.show { opacity:1; transform:translate(-50%, 0); }
+  #toast.err { color:var(--err); box-shadow:0 0 0 1px rgba(240,138,128,.3), 0 12px 30px -10px rgba(0,0,0,.8); }
+  #inst tr.dirty td { background:rgba(232,194,122,.05); }
+  #inst tr.dirty .btn { background:var(--acc); color:#fff; }
+  .btn[disabled] { opacity:.55; pointer-events:none; }
+  @media (max-width:640px) {
+    header { flex-wrap:wrap; gap:8px 10px; padding-top:max(12px, env(safe-area-inset-top)); }
+    .actions { width:100%; } .actions .btn { flex:1; justify-content:center; }
+    nav { top:auto; position:relative; }
+    .brand h1 { font-size:18px; }
+    .grid { grid-template-columns:1fr 1fr; gap:10px; }
+    .kpi { gap:10px; padding:12px; }
+    .kpi .ic { width:36px; height:36px; border-radius:12px; }
+    .kpi .lb { font-size:11.5px; line-height:1.25; }
+    .kpi .v { white-space:normal; font-size:13.5px; line-height:1.25; }
+    .kpi .v.big { font-size:22px; }
+    table.stack tr:first-child { display:none; }
+    table.stack tr { display:block; padding:10px 6px; border-top:1px solid var(--line); }
+    table.stack tr:nth-child(2) { border-top:0; }
+    table.stack td { display:inline; border:0; padding:0; background:none !important; }
+    table.stack td:nth-child(1) { display:block; font-size:11.5px; color:var(--dim); }
+    table.stack td:nth-child(2) { display:block; font-weight:600; word-break:break-word; margin:1px 0 4px; }
+    table.stack td:nth-child(n+3)::after { content:" "; }
+    table.stack td.empty { display:block; }
+    table.stack td.ra { display:block; flex-basis:100%; text-align:left; margin-top:6px; }
+    table.stack td { overflow-wrap:anywhere; }
+    table.stack td .cl { display:-webkit-box; }
+    table.stack tr.open td .cl { display:block; }
+    table.stack tr:not(:first-child) { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 6px; }
+    table.stack td:nth-child(1), table.stack td:nth-child(2) { flex-basis:100%; }
+    #runs td:nth-child(1) { order:-5; } #runs td:nth-child(2) { order:-4; } #runs td:nth-child(7) { order:-3; }
+    #runs td:nth-child(4), #runs td:nth-child(5), #runs td:nth-child(6) { order:-2; color:var(--muted); }
+    #runs td:nth-child(3) { flex-basis:100%; order:0; }
+    table.stack td:nth-child(n+3)::after { content:none; }
+    #inst tr:first-child { display:none; }
+    #inst tr { display:grid; grid-template-columns:1fr auto; gap:6px 10px; padding:12px 2px; border-top:1px solid var(--line); }
+    #inst tr:nth-child(2) { border-top:0; }
+    #inst td { border:0; padding:0; background:none !important; }
+    #inst td[data-l] { grid-column:1 / -1; }
+    #inst td[data-l]::before { content:attr(data-l); display:block; font-size:10.5px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--dim); margin:0 0 3px 2px; }
+    #inst td:first-child { grid-column:1; grid-row:1; color:var(--muted); font-size:12px; }
+    #inst td:first-child::before { content:"ID "; }
+    #inst td:nth-child(5) { grid-column:2; grid-row:1; color:var(--muted); font-size:12px; text-align:right; }
+    #inst td:nth-child(5)::after { content:" Dok."; }
+    #inst td:last-child { grid-column:1 / -1; }
+    #inst td:last-child .btn { width:100%; justify-content:center; }
+    #inst input { min-width:0; }
+    .cols { grid-template-columns:1fr; }
+    main { padding-top:12px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></symbol>
+  <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.3-.6-.6-2.3z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M8.5 13h7M8.5 17h5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="i-worker" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3L3 9M4 13a8 8 0 0 0 14.7 4.3L21 15"/><path d="M3 4v5h5M21 20v-5h-5"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><path d="M6 3v6a6 6 0 0 0 6 6h6M6 21v-6M15 12l3 3-3 3"/></symbol>
+  <symbol id="i-gold" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v13c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8v-13M4 12c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.7 5.7l12.6 12.6"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.5A4 4 0 0 1 17.5 18z"/><path d="M12 11v4M10 13l2 2 2-2"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+</svg>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 128 128" aria-hidden="true"><defs><linearGradient id="lbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17505A"/><stop offset="1" stop-color="#0A242B"/></linearGradient></defs>
+<rect width="128" height="128" rx="30" fill="url(#lbg)"/>
+
+<g transform="rotate(32 100 84)"><ellipse cx="100" cy="84" rx="13" ry="24" fill="#6B4226"/>
+<path d="M93 70l14 14M90 80l16 16M93 93l9 9M107 70L93 84M110 80L96 94" stroke="#4A2C18" stroke-width="1.6"/></g>
+
+<circle cx="40" cy="30" r="10" fill="#8A5A36"/><circle cx="88" cy="30" r="10" fill="#8A5A36"/>
+<circle cx="40" cy="30" r="4.5" fill="#D9A273"/><circle cx="88" cy="30" r="4.5" fill="#D9A273"/>
+<ellipse cx="64" cy="54" rx="33" ry="31" fill="#A56C42"/>
+<ellipse cx="64" cy="67" rx="22" ry="15" fill="#E7BD90"/>
+<circle cx="51" cy="47" r="4.6" fill="#22150C"/><circle cx="77" cy="47" r="4.6" fill="#22150C"/>
+<circle cx="52.6" cy="45.4" r="1.5" fill="#fff"/><circle cx="78.6" cy="45.4" r="1.5" fill="#fff"/>
+<ellipse cx="64" cy="59" rx="9" ry="6.5" fill="#3A2314"/>
+<path d="M54 68q10 7 20 0" stroke="#3A2314" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+<path d="M57.5 71h6v10h-4.5a1.5 1.5 0 0 1-1.5-1.5zM64.5 71h6v8.500a1.5 1.5 0 0 1-1.5 1.5h-4.5z" fill="#FFFBF2"/>
+
+<g transform="rotate(-4 64 98)"><rect x="30" y="94" width="68" height="20" rx="3" fill="#B9D9CF"/></g>
+<g transform="rotate(3 64 93)"><rect x="29" y="89" width="70" height="19" rx="3" fill="#DCEDE7"/></g>
+<rect x="28" y="84" width="72" height="19" rx="3" fill="#FFFFFF"/>
+<path d="M38 91h34M38 96.500h50" stroke="#2F8F83" stroke-width="2.6" stroke-linecap="round"/>
+
+<ellipse cx="31" cy="87" rx="9" ry="7" fill="#8A5A36"/><ellipse cx="97" cy="87" rx="9" ry="7" fill="#8A5A36"/>
+</svg>
+    <h1>Ablage<b>biber</b></h1>
+  </div>
+  <div class="pills"><span id="mode" class="pill">…</span><span id="state" class="pill">…</span></div>
+  <span class="spacer"></span>
+  <div class="actions">
+    <button class="btn sec" data-act="ctl" data-arg="tick"><svg class="i"><use href="#i-refresh"/></svg>Jetzt prüfen</button>
+    <button class="btn sec" id="pausebtn" data-act="togglePause">Pause</button>
+  </div>
+</header>
+<nav id="nav"></nav>
+<main>
+  <section id="t-uebersicht">
+    <div class="sh"><svg class="i"><use href="#i-home"/></svg>Status</div>
+    <div class="grid" id="cards"></div>
+    <div id="lasterror" class="card muted hidden" style="margin-top:12px;color:var(--warn)"></div>
+    <div id="heldbox" class="hidden">
+      <div class="sh"><svg class="i"><use href="#i-hand"/></svg>Zurückgehalten <span class="muted" id="heldcount"></span></div>
+      <div class="card"><p class="muted">Diese Originale bleiben im Eingang, bis sich die Datei ändert oder du sie erneut verarbeiten lässt. Die Ablage selbst ist erfolgt.</p><div class="tw"><table id="held" class="stack"></table></div></div>
+    </div>
+    <div class="sh"><svg class="i"><use href="#i-doc"/></svg>Zuletzt verarbeitet</div>
+    <div class="card"><div class="tw"><table id="recent" class="stack"></table></div></div>
+  </section>
+  <section id="t-verlauf" class="hidden">
+    <div class="sh"><svg class="i"><use href="#i-history"/></svg>Verlauf</div>
+    <div class="card"><div class="tw"><table id="runs" class="stack"></table></div></div>
+  </section>
+  <section id="t-statistik" class="hidden">
+    <div class="sh"><svg class="i"><use href="#i-chart"/></svg>Kennzahlen</div>
+    <div class="grid" id="statcards"></div>
+    <div class="sh"><svg class="i"><use href="#i-folder"/></svg>Verteilung</div>
+    <div class="cols">
+      <div class="card"><h3><svg class="i"><use href="#i-folder"/></svg>Je Ordner · 30 Tage</h3><div id="byfolder"></div></div>
+      <div class="card"><h3><svg class="i"><use href="#i-cal"/></svg>Je Monat</h3><div id="bymonth"></div></div>
+      <div class="card"><h3><svg class="i"><use href="#i-bank"/></svg>Häufigste Absender</h3><div id="topinst"></div></div>
+    </div>
+  </section>
+  <section id="t-adressaten" class="hidden">
+    <div class="sh"><svg class="i"><use href="#i-bank"/></svg>Absender <span class="muted" id="instcount"></span></div>
+    <div class="card">
+      <div class="row"><div class="search"><svg class="i"><use href="#i-search"/></svg><input id="instq" placeholder="Name oder Alias suchen…" data-input="renderInst"></div></div>
+      <div class="tw"><table id="inst"></table></div>
+    </div>
+    <div class="sh"><svg class="i"><use href="#i-merge"/></svg>Zusammenführen</div>
+    <div class="card">
+      <p class="muted">Der zweite Absender geht im ersten auf. Sein Name wird Alias, Rollen und Dokumentzahl wandern mit.</p>
+      <div class="row"><input id="mkeep" placeholder="ID behalten" inputmode="numeric" style="max-width:150px"><input id="mdrop" placeholder="ID aufgehen lassen" inputmode="numeric" style="max-width:190px">
+      <button class="btn" data-act="merge"><svg class="i"><use href="#i-merge"/></svg>Zusammenführen</button></div>
+    </div>
+  </section>
+  <section id="t-werkzeuge" class="hidden">
+    <div class="sh"><svg class="i"><use href="#i-tool"/></svg>Werkzeuge</div>
+    <div class="card hidden" id="gdrive"><h3><svg class="i"><use href="#i-cloud"/></svg>Google Drive</h3>
+      <p class="muted">Status: <span id="gdstate">…</span>. Anmeldeseite öffnen, bestätigen, dann die komplette Adresse der folgenden (nicht ladenden) Seite hier einfügen.</p>
+      <div class="row"><button class="btn" data-act="gdAuth">Anmeldung starten</button><a id="gdlink" class="btn sec hidden" target="_blank" rel="noopener">Google-Anmeldeseite öffnen</a></div>
+      <div class="row"><input id="gdurl" placeholder="http://127.0.0.1:8766/?state=…&amp;code=…"><button class="btn sec" data-act="gdConnect">Verbinden</button></div></div>
+    <div class="cols" style="margin-top:12px">
+      <div class="card"><h3><svg class="i"><use href="#i-refresh"/></svg>Index</h3>
+        <p class="muted">Liest die Ablage neu ein, zum Beispiel nach Umsortierungen von Hand.</p>
+        <div class="row"><button class="btn sec" data-act="ctl" data-arg="reindex"><svg class="i"><use href="#i-refresh"/></svg>Ablage neu einlesen</button></div></div>
+      <div class="card"><h3><svg class="i"><use href="#i-hand"/></svg>Nicht verarbeitbar</h3>
+        <p class="muted">Versucht alle so markierten Dateien im Eingang erneut.</p>
+        <div class="row"><button class="btn sec" data-act="retryFailed">Erneut versuchen</button></div></div>
+    </div>
+    <p class="muted">Ablagebiber ist freie Software (AGPL-3.0). <a href="https://github.com/teteroon/ablagebiber" target="_blank" rel="noopener">Quellcode</a></p>
+  </section>
+  <section id="t-fehler" class="hidden">
+    <div class="sh"><svg class="i"><use href="#i-alert"/></svg>Fehler</div>
+    <div class="card"><div class="tw"><table id="errors" class="stack"></table></div></div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="panel.js"></script>
+</body>
+</html>

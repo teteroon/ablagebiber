@@ -1,0 +1,110 @@
+configuration:
+  mode:
+    name: "Betriebsmodus"
+    description: "shadow = nur Vorschläge, nichts wird verschoben. live = Dokumente werden einsortiert."
+  storage:
+    name: "Ablage"
+    description: "local = Ordner in Home Assistant, google_drive = Google Drive, mac_bridge = iCloud Drive über einen Mac."
+  local_inbox:
+    name: "Eingangsordner (lokal)"
+    description: "Unter /share oder /media."
+  local_archive:
+    name: "Ablageordner (lokal)"
+    description: "Unter /share oder /media."
+  gdrive_client_id:
+    name: "Google Client-ID"
+    description: "OAuth-Client vom Typ Desktop-App, siehe Anleitung."
+  gdrive_client_secret:
+    name: "Google Client-Secret"
+  gdrive_inbox_folder:
+    name: "Eingangsordner (Google Drive)"
+    description: "Pfad ab Meine Ablage."
+  gdrive_archive_folder:
+    name: "Ablageordner (Google Drive)"
+    description: "Pfad ab Meine Ablage."
+  bridge_url:
+    name: "Bridge-Adresse (Mac)"
+    description: "z. B. http://<IP-des-Mac>:8765"
+  bridge_token:
+    name: "Bridge-Token"
+    description: "Aus der Bridge-Installation."
+  llm_provider:
+    name: "LLM-Anbieter"
+    description: "mistral, openai (auch kompatible Dienste) oder ollama."
+  llm_api_key:
+    name: "API-Key"
+    description: "Schlüssel deines Anbieters. Bei Ollama leer."
+  llm_base_url:
+    name: "Basisadresse"
+    description: "Leer = Standard des Anbieters."
+  llm_model:
+    name: "Modell"
+    description: "Modellname beim Anbieter."
+  llm_escalation_model:
+    name: "Eskalationsmodell"
+    description: "Optional für unsichere Fälle."
+  llm_review_model:
+    name: "Prüfmodell"
+    description: "Optionales zweites Modell, doppelte Kosten."
+  llm_num_ctx:
+    name: "Kontextlänge"
+    description: "Nur Ollama."
+  llm_monthly_token_limit:
+    name: "Token-Grenze pro Monat"
+    description: "0 = keine Grenze. Ist sie erreicht, warten Dokumente im Eingang."
+  send_images:
+    name: "Seitenbilder senden"
+    description: "Aus: nur Text geht an das Modell."
+  family_name:
+    name: "Familienname"
+    description: "Hilft, Personen sicher zu erkennen."
+  household:
+    name: "Personen im Haushalt"
+    description: "Vorname, frühere Nachnamen (mit Komma), erwachsen/Kind, Anrede."
+  extra_rules:
+    name: "Eigene Regeln"
+    description: "Freitext, der dem Modell zusätzlich mitgegeben wird."
+  tax_tag:
+    name: "Steuer-Tag setzen"
+  folder_contracts:
+    name: "Ordnername Verträge"
+    description: "Leer = Verträge."
+  folder_statements:
+    name: "Ordnername Kontoauszüge"
+    description: "Leer = Kontoauszüge."
+  folder_payroll_tax:
+    name: "Ordnername Lohn und Steuer"
+    description: "Leer = Standard."
+  folder_invoices:
+    name: "Ordnername Rechnungen"
+    description: "Leer = Standard."
+  folder_authorities:
+    name: "Ordnername Institutionen"
+    description: "Leer = Standard."
+  folder_health:
+    name: "Ordnername Gesundheit"
+    description: "Leer = Standard."
+  folder_personal:
+    name: "Ordnername Persönliches"
+    description: "Leer = Standard."
+  folder_other:
+    name: "Ordnername Sonstiges"
+    description: "Leer = Standard."
+  ocr_languages:
+    name: "OCR-Sprachen"
+    description: "z. B. deu+eng"
+  poll_interval_s:
+    name: "Prüfintervall (Sekunden)"
+  confidence_threshold:
+    name: "Eskalationsschwelle"
+  sonstiges_threshold:
+    name: "Schwelle für Sonstiges"
+  sonstiges_reprocess_days:
+    name: "Sonstiges erneut prüfen (Tage)"
+  sensors:
+    name: "Sensoren in HA anlegen"
+  notify_service:
+    name: "Benachrichtigungsdienst"
+    description: "z. B. notify.mobile_app_mein_handy; leer = Hinweis in HA."
+  log_level:
+    name: "Log-Level"

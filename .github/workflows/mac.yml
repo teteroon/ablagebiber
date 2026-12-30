@@ -1,0 +1,33 @@
+name: Mac-Paket
+on:
+  push:
+    branches: [main]
+    paths: ["mac/**", ".github/workflows/mac.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Bridge auf echtem macOS starten
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --quiet xattr
+          HOME=/tmp/home ABLAGEBIBER_BRIDGE_TOKEN=ci-test-token /tmp/venv/bin/python mac/bridge/ablagebiber_bridge.py &
+          sleep 3
+          curl -fsS http://127.0.0.1:8765/v1/health
+          curl -fsS -H "Authorization: Bearer ci-test-token" http://127.0.0.1:8765/v1/health
+          kill %1
+      - name: DMG bauen
+        run: ./mac/build_dmg.sh
+      - name: Release anlegen oder aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^version: *"\(.*\)"/\1/p' ablagebiber/config.yaml)
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Ablagebiber $V" \
+            --notes "Mac-Bridge als DMG (nur für die Ablage in iCloud Drive). Nicht signiert: siehe docs/ABLAGE.md."
+          gh release upload "v$V" dist/*.dmg --clobber

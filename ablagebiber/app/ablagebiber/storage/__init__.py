@@ -1,0 +1,32 @@
+"""Ablage: wo Eingang und Unterlagen liegen.
+
+Drei Arten mit derselben Schnittstelle:
+
+- ``local``         Ordner in Home Assistant (/share oder /media)
+- ``google_drive``  Ordner in Google Drive
+- ``mac_bridge``    iCloud Drive über den kleinen Dienst auf einem Mac (mit Finder-Tags)
+
+Jede Ablage bietet: health, list, read, write, tags, set_xattrs, delete, move, cleanup,
+convert_office, close. Die Wurzeln heißen ``inbox`` (Eingang) und ``unterlagen`` (Ablage).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from ..config import Config
+from .base import XATTR_PREFIX, StorageError
+
+
+def create(cfg: Config, data_dir: Path):
+    if cfg.storage == "google_drive":
+        from .gdrive import GoogleDriveStorage
+        return GoogleDriveStorage(cfg.gdrive_client_id, cfg.gdrive_client_secret, cfg.gdrive_inbox_folder,
+                                  cfg.gdrive_archive_folder, data_dir)
+    if cfg.storage == "mac_bridge":
+        from .bridge import Bridge
+        return Bridge(cfg.bridge_url, cfg.bridge_token)
+    from .local import LocalStorage
+    return LocalStorage(cfg.local_inbox, cfg.local_archive, data_dir)
+
+
+__all__ = ["create", "StorageError", "XATTR_PREFIX"]

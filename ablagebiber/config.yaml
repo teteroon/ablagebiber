@@ -1,0 +1,93 @@
+name: Ablagebiber
+version: "1.0.0"
+slug: ablagebiber
+description: Sortiert Scans, PDFs und Fotos automatisch in deine Ablage (OCR lokal, Einordnung per Sprachmodell).
+url: https://github.com/teteroon/ablagebiber
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+ingress_stream: false
+panel_icon: mdi:file-send-outline
+panel_title: Ablagebiber
+panel_admin: true
+backup: hot
+homeassistant_api: true
+services:
+  - mqtt:want
+map:
+  - type: share
+    read_only: false
+  - type: media
+    read_only: false
+environment:
+  PORT: "8099"
+  DATA_DIR: /data
+options:
+  mode: shadow
+  storage: local
+  local_inbox: /share/ablagebiber/Eingang
+  local_archive: /share/ablagebiber/Unterlagen
+  gdrive_inbox_folder: Ablagebiber/Eingang
+  gdrive_archive_folder: Ablagebiber/Unterlagen
+  llm_provider: mistral
+  llm_model: mistral-small-latest
+  llm_monthly_token_limit: 2000000
+  send_images: true
+  household: []
+  tax_tag: true
+  ocr_languages: deu+eng
+  poll_interval_s: 30
+  confidence_threshold: 0.85
+  sonstiges_threshold: 0.6
+  sonstiges_reprocess_days: 7
+  sensors: true
+  log_level: INFO
+schema:
+  mode: list(shadow|live)
+  storage: list(local|google_drive|mac_bridge)
+  local_inbox: str
+  local_archive: str
+  gdrive_client_id: str?
+  gdrive_client_secret: password?
+  gdrive_inbox_folder: str
+  gdrive_archive_folder: str
+  bridge_url: url?
+  bridge_token: password?
+  llm_provider: list(mistral|openai|ollama)
+  llm_api_key: password?
+  llm_base_url: url?
+  llm_model: str
+  llm_escalation_model: str?
+  llm_review_model: str?
+  llm_num_ctx: int(2048,65536)?
+  llm_monthly_token_limit: int(0,)
+  send_images: bool
+  family_name: str?
+  household:
+    - name: str
+      former_names: str?
+      role: list(erwachsen|kind)?
+      salutation: list(herr|frau)?
+  extra_rules: str?
+  tax_tag: bool
+  folder_contracts: str?
+  folder_statements: str?
+  folder_payroll_tax: str?
+  folder_invoices: str?
+  folder_authorities: str?
+  folder_health: str?
+  folder_personal: str?
+  folder_other: str?
+  ocr_languages: str
+  poll_interval_s: int(10,3600)
+  confidence_threshold: float(0.5,0.99)
+  sonstiges_threshold: float(0.3,0.95)
+  sonstiges_reprocess_days: int(1,365)
+  sensors: bool
+  notify_service: str?
+  log_level: list(DEBUG|INFO|WARNING|ERROR)
