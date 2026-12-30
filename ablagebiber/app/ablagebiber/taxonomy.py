@@ -208,11 +208,11 @@ def build_filename(doc_type: str, personen: list[str], institution: str | None,
     prd = sanitize_readable(periode)
     if prd and not already(prd):
         parts.append(prd)
-    stem = " ".join(p for p in parts if p)
-    if doc_date:
-        stem = f"{stem} - {doc_date:%d.%m.%Y}"
-    stem = _cut(stem.lstrip("._ ")[:200], 220) or sanitize_readable(doc_type) or "Dokument"
-    return stem + ext
+    day = f" - {doc_date:%d.%m.%Y}" if doc_date else ""
+    # Gekürzt wird vor dem Datum, damit es im Namen erhalten bleibt.
+    stem = " ".join(p for p in parts if p).lstrip("._ ")[:200 - len(day)]
+    stem = _cut(stem, 220 - len(day)) or sanitize_readable(doc_type) or "Dokument"
+    return stem + day + ext
 
 
 _NAME_RE = re.compile(r"^(?P<body>.+?)(?: - (?P<d>\d{2})\.(?P<m>\d{2})\.(?P<y>\d{4}))?(?: \(\d+\))?$")

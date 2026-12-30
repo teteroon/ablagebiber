@@ -112,7 +112,10 @@ class LocalStorage:
                     continue
                 if fn.startswith(".") or p.is_symlink() or (root != "inbox" and p.suffix.lower() not in SUPPORTED):
                     continue
-                st = p.stat()
+                try:
+                    st = p.stat()
+                except OSError:
+                    continue  # gerade verschoben oder gelöscht
                 rec = self._record(p)
                 item = {"path": str(p.relative_to(base)), "downloaded": True, "size": st.st_size,
                         "mtime": st.st_mtime, "tags": rec.get("tags", [])}
@@ -237,9 +240,13 @@ class LocalStorage:
         base, removed = self._root(root), []
         for dirpath, _, _ in os.walk(base, topdown=False):
             d = Path(dirpath)
-            if d == base or any(d.iterdir()):
+            try:
+                if d == base or any(d.iterdir()):
+                    continue
+                d.rmdir()
+            except OSError as e:
+                log.debug("Leerer Ordner bleibt: %s", e)
                 continue
-            d.rmdir()
             removed.append(str(d.relative_to(base)))
         return {"removed": removed}
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.1
+- „Sonstiges“: Eine Bestätigung geht nicht mehr verloren, wenn gleichzeitig ein neuer Versuch läuft. Wer das Tag „Prüfen“ von Hand entfernt, bestätigt damit auch hier.
+- Zusammengeführte oder umbenannte Absender kommen beim nächsten Ändern eines Dokuments nicht mehr zurück.
+- Ausfälle des Sprachmodells zählen nicht mehr als Fehlversuch eines Dokuments.
+- Dateien mit einem Datum in der Zukunft (falsche Uhr im Scanner) bleiben nicht mehr liegen.
+- „Erneut versuchen“ wirkt auch im Schattenmodus.
+- „Heute“ und die Monatsstatistik rechnen in Ortszeit.
+- Lange Dateinamen behalten ihr Datum. Geburtsdaten in der Schreibweise JJJJ-MM-TT gelten nicht mehr als Dokumentdatum.
+- Die Fehlermeldung zur Ablage verschwindet, sobald sie wieder erreichbar ist. Absender ohne Namen werden abgelehnt.
+- Lokaler Ordner: Eine gerade verschwundene Datei oder ein nicht löschbarer Ordner stoppt den Durchlauf nicht mehr.
+- Google Drive: Eine Office-Umwandlung scheitert nicht mehr, wenn sich nur die Hilfskopie nicht löschen lässt.
+
 ## 1.1.0
 - Vorschläge und abgelegte Dokumente im Panel ändern: Typ, Absender, Personen, Datum, Zeitraum, Bezeichnung und Steuer. Abgelegte Dateien ziehen um.
 - Liste „Prüfen“ mit Vorschau und dem Knopf „Stimmt“.

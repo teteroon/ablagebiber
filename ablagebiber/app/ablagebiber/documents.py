@@ -156,6 +156,14 @@ class Documents:
         self.db.x("DELETE FROM rules WHERE id=?", (rule_id,))
 
     def rename_sender(self, old: str, new: str) -> None:
+        """Umbenannten oder zusammengeführten Absender in Regeln und Dokumenten nachziehen.
+
+        Sonst legte die nächste Korrektur den alten Namen wieder an."""
+        if old == new:
+            return
+        for col in ("data", "recognized"):
+            self.db.x(f"UPDATE documents SET {col}=json_set({col}, '$.institution', ?) "
+                      f"WHERE json_extract({col}, '$.institution')=?", (new, old))
         self.db.x("UPDATE rules SET sender=? WHERE sender=?", (new, old))
         self.db.x("UPDATE rules SET set_sender=? WHERE set_sender=?", (new, old))
 
