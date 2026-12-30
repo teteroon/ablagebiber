@@ -310,3 +310,14 @@ def test_drive_hilfskopie_nicht_loeschbar(tmp_path):
         return b"%PDF"
     st._call = call
     assert asyncio.run(st.convert_office("inbox", "a.docx")) == b"%PDF"
+
+
+def test_bridge_startet_ohne_namensaufloesung(monkeypatch):
+    import ablagebiber_bridge as bridge
+
+    def haengt(*a):
+        raise AssertionError("Namensauflösung beim Start")
+    monkeypatch.setattr("socket.getfqdn", haengt)
+    srv = bridge.Server(("127.0.0.1", 0), bridge.BaseHTTPRequestHandler)
+    srv.server_close()
+    assert srv.server_port
