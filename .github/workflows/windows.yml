@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 jobs:
+  tests:
+    if: github.event_name != 'pull_request'  # dort laufen sie ohnehin
+    uses: ./.github/workflows/tests.yml
   paket:
     runs-on: windows-latest
     steps:
@@ -52,7 +55,7 @@ jobs:
           path: dist/*.zip
   release:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: paket
+    needs: [tests, paket]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -64,7 +67,7 @@ jobs:
         with:
           name: windows-paket
           path: dist
-      - name: Release anlegen oder aktualisieren
+      - name: Release anlegen oder ergänzen
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./tools/release.sh dist/*.zip

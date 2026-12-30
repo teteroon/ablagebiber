@@ -8,7 +8,36 @@ permissions:
   contents: read
   packages: write
 jobs:
+  stand:
+    # Eine veröffentlichte Version wird nie neu gebaut oder überschrieben. Andere Branches bauen nur zur Probe.
+    runs-on: ubuntu-24.04
+    outputs:
+      bauen: ${{ steps.s.outputs.bauen }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/ablagebiber
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: s
+        run: |
+          V=$(sed -n 's/^version: *"\(.*\)"/\1/p' ablagebiber/config.yaml)
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          if OUT=$(docker manifest inspect "$IMAGE:$V" 2>&1); then
+            NEU=false; echo "$V ist schon veröffentlicht"
+          elif grep -qi "manifest unknown" <<<"$OUT"; then
+            NEU=true; echo "$V ist neu"
+          else
+            echo "$OUT"; exit 1
+          fi
+          [ "$GITHUB_REF" = refs/heads/main ] || NEU=true
+          echo "bauen=$NEU" >> "$GITHUB_OUTPUT"
+  tests:
+    needs: stand
+    if: needs.stand.outputs.bauen == 'true'
+    uses: ./.github/workflows/tests.yml
   build:
+    needs: tests
     strategy:
       matrix:
         include:
@@ -40,11 +69,13 @@ jobs:
           assert "Stadtwerke" in res.text, res.text
           print("OK")
           '
-      - run: |
+      - if: github.ref == 'refs/heads/main'
+        run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
           docker push "$IMAGE:${{ steps.v.outputs.version }}-${{ matrix.arch }}"
   manifest:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/ablagebiber
