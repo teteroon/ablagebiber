@@ -87,7 +87,7 @@ def test_datum_geburtsdatum_formularstand_und_umbruch():
     from ablagebiber.extract import extract
     e = extract("Bezüge für August 2022\nGeb.-Datum 09.09.1999 Eintritt 01.08.2019\n23.08.202\n2 Blatt 1")
     assert e.first_good_date().isoformat() == "2022-08-23"
-    e = extract("Geburtsdatum: 09.09.1999 Aufnahmedatum: 25.08.2022 Rev.Nr. 01 Freigabe 05.09.2021")
+    e = extract("Geburtsdatum: 09.09.1999 Aufnahmedatum: 25.08.2022 Vordruck 7 Freigabe 05.09.2021")
     assert e.labeled_date.isoformat() == "2022-08-25"
     assert {d.isoformat() for d in e.bad_dates} == {"1999-09-09", "2021-09-05"}
     assert extract("Musterstadt, den 24.08.2022").labeled_date.isoformat() == "2022-08-24"
@@ -108,7 +108,7 @@ def test_datum_umbruch_nach_beschriftung_und_tabellen_geburtsdatum():
     from ablagebiber.extract import extract
     e = extract("Name Geburtsdatum\n: 09.09.1999 Aufnahmedatum: 25.08.2022")
     assert e.labeled_date == date(2022, 8, 25) and date(1999, 9, 9) in e.bad_dates
-    e = extract("Pers.-Nr. Geburtsdatum Steuerklasse Konfession Eintrittsdatum xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"
+    e = extract("Nr. Geburtsdatum Gruppe Eintrittsdatum " + "x" * 42 + "\n"
                 "00001 09.09.99 00 1 -- 01.08.2019 xxxxxxxxxxxxxxxxxxxxxxxx\n23.08.202\n2 Blatt 1")
     assert e.latest_good_date() == date(2022, 8, 23)
 
@@ -120,7 +120,7 @@ def test_appears_in_mit_alias(tmp_path):
     db.institution_upsert("Amtsgericht Neustadt", [], [])
     db.institution_upsert("Landratsamt Neustadt", ["LRA Neustadt"], [])
     inst = Institutions(db)
-    text = "LRA Neustadt Jugendamt ... Beschluss des AG Altstadt vom"
+    text = "LRA Neustadt Bauhof ... Aushang des AG Altstadt vom"
     assert not inst.appears_in("Amtsgericht Neustadt", text)
     assert inst.appears_in("Landratsamt Neustadt", text)
 
