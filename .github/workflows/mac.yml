@@ -7,7 +7,10 @@ on:
 permissions:
   contents: write
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
   dmg:
+    needs: tests
     runs-on: macos-26-intel  # die arm64-Rechner von GitHub sind oft über Stunden belegt
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +25,8 @@ jobs:
           kill %1
       - name: DMG bauen
         run: ./mac/build_dmg.sh
-      - name: Release anlegen oder aktualisieren
+      - name: Release anlegen oder ergänzen
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./tools/release.sh dist/*.dmg

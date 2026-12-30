@@ -19,4 +19,9 @@ TEXT
 gh release view "v$V" >/dev/null 2>&1 || \
   gh release create "v$V" --target "$GITHUB_SHA" --prerelease --title "Ablagebiber $V (Beta)" --notes-file "$NOTES" || \
   gh release view "v$V" >/dev/null
-gh release upload "v$V" "$@" --clobber
+# Schon veröffentlichte Dateien bleiben, wie sie sind: Eine Änderung braucht eine neue Version.
+HAVE=$(gh release view "v$V" --json assets --jq '.assets[].name')
+for f in "$@"; do
+  if grep -qxF "$(basename "$f")" <<<"$HAVE"; then echo "$(basename "$f") ist schon veröffentlicht"
+  else gh release upload "v$V" "$f"; fi
+done
