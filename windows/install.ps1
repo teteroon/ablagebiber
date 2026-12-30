@@ -83,6 +83,7 @@ if ($Ablage) {
 }
 Invoke-Firewall $HaIp
 # Start bei der Anmeldung: auch OneDrive läuft nur, solange du angemeldet bist.
+if (-not (Test-Path $Autostart)) { New-Item -Path $Autostart -Force | Out-Null }  # fehlt bei frischen Konten
 New-ItemProperty -Force -Path $Autostart -Name $Regel -Value "`"$Python`" `"$Skript`"" | Out-Null
 Start-Process $Python -ArgumentList "`"$Skript`""
 $ok = $false
