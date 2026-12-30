@@ -21,6 +21,31 @@ Die App bittet um den Zugriff `drive` (alle Dateien), weil sie auch Dateien sehe
 
 Gut zu wissen: Office-Dateien und Google-Dokumente wandelt Google Drive selbst in PDF um. Tags stehen in der Dateibeschreibung. Gelöschtes liegt im Drive-Papierkorb.
 
+## OneDrive (`storage: onedrive`)
+
+Du legst eine eigene App-Registrierung bei Microsoft an, damit kein Dritter Zugriff auf deine Daten bekommt. Diese Variante ist bisher nur gegen einen nachgebauten Dienst getestet, noch nicht mit einem echten Konto.
+
+1. Im [Microsoft Entra Admin Center](https://entra.microsoft.com/) anmelden. Microsoft verlangt dafür ein eigenes Verzeichnis. Hast du noch keines, entsteht es mit einem [Azure-Konto](https://azure.microsoft.com/free/). Dabei fragt Microsoft in der Regel nach einer Zahlungskarte. Die App-Registrierung selbst braucht keinen bezahlten Dienst.
+2. Unter *App-Registrierungen → Neue Registrierung* einen Namen eintragen und bei den Kontotypen **Nur persönliche Konten** wählen. Eine Umleitungs-URI brauchst du nicht.
+3. In der neuen Registrierung unter *Authentifizierung* die Einstellung **Öffentliche Clientflows zulassen** einschalten und speichern.
+4. Die **Anwendungs-ID (Client)** von der Übersichtsseite als `onedrive_client_id` in die App-Konfiguration eintragen, `storage` auf `onedrive` stellen und die App neu starten. Ein Secret gibt es nicht.
+5. Im Panel unter **Werkzeuge → OneDrive** auf „Anmeldung starten“, die Seite von Microsoft öffnen, den angezeigten Code eingeben und bestätigen. Das Panel so lange offen lassen.
+
+Gib den Code nur ein, wenn du die Anmeldung gerade selbst im Panel gestartet hast.
+
+**Firmen- oder Schulkonto:** Bei den Kontotypen das eigene Verzeichnis wählen und dessen Verzeichnis-ID (Mandant) als `onedrive_tenant` eintragen. Viele Firmen sperren die Anmeldung per Code oder verlangen eine Freigabe durch die IT.
+
+Die App bittet um den Zugriff `Files.ReadWrite` (alle eigenen Dateien), weil sie auch Dateien sehen muss, die du selbst hochlädst. Sie arbeitet nur in den beiden eingestellten Ordnern. Das Anmelde-Token liegt in den App-Daten und ist damit auch in deinen Home-Assistant-Sicherungen enthalten. Läuft die App 90 Tage lang nicht, musst du dich neu anmelden.
+
+Gut zu wissen:
+
+- Word-, Excel- und PowerPoint-Dateien wandelt OneDrive selbst in PDF um. Pages, Numbers und Keynote gehen nicht.
+- Tags speichert die App intern, in OneDrive siehst du sie nicht.
+- Gelöschtes liegt im Papierkorb von OneDrive. Er leert sich nach einiger Zeit selbst.
+- Freigegebene Ordner anderer Personen und OneNote-Notizbücher lässt die App aus.
+- Firmenkonten verändern manche Office-Dateien beim Hochladen. Dann stimmt die Prüfsumme nicht, und das Original bleibt zur Sicherheit im Eingang.
+- Liegen schon viele Dateien in der Ablage, trägt die App deren Prüfsummen nach und nach ein. Bis dahin erkennt sie Duplikate davon nicht immer sicher.
+
 ## iCloud Drive über einen Mac (`storage: mac_bridge`)
 
 iCloud Drive hat keine Schnittstelle für Home Assistant. Deshalb läuft auf einem Mac, der immer an ist, ein kleiner Dienst.

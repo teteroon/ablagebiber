@@ -6,7 +6,7 @@ Home Assistant (App Ablagebiber)
      │          │
      │          └── Classifier ── LLM (Mistral · OpenAI-kompatibel · Ollama)
      │
-     ├── Ablage ── lokaler Ordner · Google Drive · Mac-Bridge (iCloud)
+     ├── Ablage ── lokaler Ordner · Google Drive · OneDrive · Mac-Bridge (iCloud)
      └── Panel (Ingress) · MQTT/REST-Sensoren
 ```
 
@@ -21,7 +21,7 @@ Home Assistant (App Ablagebiber)
 | `documents.py` | Stand je Dokument, gelernte Regeln |
 | `desk.py` | Eingriffe im Panel: bestätigen, ändern, zurücknehmen, hochladen |
 | `institutions.py`, `memory.py` | bekannte Absender, Lernen aus der Ablage |
-| `storage/` | die drei Ablagen |
+| `storage/` | die vier Ablagen |
 
 ## Sicherheitsregeln
 

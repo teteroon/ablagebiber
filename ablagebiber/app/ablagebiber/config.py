@@ -11,7 +11,7 @@ from pathlib import Path
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 
-STORAGES = ("local", "google_drive", "mac_bridge")
+STORAGES = ("local", "google_drive", "onedrive", "mac_bridge")
 PROVIDERS = ("mistral", "openai", "ollama")
 
 # Konfigurationsschlüssel -> Standardname des Ordners
@@ -40,6 +40,10 @@ class Config:
     gdrive_client_secret: str = ""
     gdrive_inbox_folder: str = "Ablagebiber/Eingang"
     gdrive_archive_folder: str = "Ablagebiber/Unterlagen"
+    onedrive_client_id: str = ""
+    onedrive_tenant: str = "consumers"  # private Konten; Firmenkonten: Verzeichnis-ID oder "organizations"
+    onedrive_inbox_folder: str = "Ablagebiber/Eingang"
+    onedrive_archive_folder: str = "Ablagebiber/Unterlagen"
     bridge_url: str = ""
     bridge_token: str = ""
 

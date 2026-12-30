@@ -1,9 +1,10 @@
 """Ablage: wo Eingang und Unterlagen liegen.
 
-Drei Arten mit derselben Schnittstelle:
+Vier Arten mit derselben Schnittstelle:
 
 - ``local``         Ordner in Home Assistant (/share oder /media)
 - ``google_drive``  Ordner in Google Drive
+- ``onedrive``      Ordner in OneDrive
 - ``mac_bridge``    iCloud Drive über den kleinen Dienst auf einem Mac (mit Finder-Tags)
 
 Jede Ablage bietet: health, list, read, write, tags, set_xattrs, delete, move, cleanup,
@@ -22,6 +23,10 @@ def create(cfg: Config, data_dir: Path):
         from .gdrive import GoogleDriveStorage
         return GoogleDriveStorage(cfg.gdrive_client_id, cfg.gdrive_client_secret, cfg.gdrive_inbox_folder,
                                   cfg.gdrive_archive_folder, data_dir)
+    if cfg.storage == "onedrive":
+        from .onedrive import OneDriveStorage
+        return OneDriveStorage(cfg.onedrive_client_id, cfg.onedrive_tenant, cfg.onedrive_inbox_folder,
+                               cfg.onedrive_archive_folder, data_dir)
     if cfg.storage == "mac_bridge":
         from .bridge import Bridge
         return Bridge(cfg.bridge_url, cfg.bridge_token)

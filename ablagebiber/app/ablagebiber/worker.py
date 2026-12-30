@@ -35,7 +35,7 @@ from . import dedup, household, taxonomy
 from .ha import HA
 
 log = logging.getLogger(__name__)
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 MAX_ATTEMPTS = 5  # danach bleibt die Datei liegen, bis sie im Panel freigegeben wird
 MAX_CRASHES = 2
 
@@ -576,7 +576,7 @@ class Worker:
             "storage": self.cfg.storage, "storage_ok": self.storage_ok,
             "llm_ok": self.llm_ok, "last_error": self.last_error, "llm_model": self.cfg.llm_model, "llm_provider": self.cfg.llm_provider,
             "tokens_month": self.budget.used(), "token_limit": self.budget.limit, "prompt_version": PROMPT_VERSION,
-            "gdrive_connected": getattr(self.storage, "connected", None),
+            "storage_connected": getattr(self.storage, "connected", None),
             "review": self.docs.review_count(), "runs_total": st["runs_total"],
             "persons": len(household.PERSONEN), "index_files": len(self.index.files),
             "processed_today": st["runs_today"], "errors_today": st["errors_today"],

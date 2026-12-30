@@ -32,7 +32,7 @@ jobs:
           awk -v v="## $V" '$0==v{on=1;next} /^## /{on=0} on' ablagebiber/CHANGELOG.md > notes.md
           cat >> notes.md <<NOTES
 
-          Vorabversion (Beta). Mit echtem Google Drive, echten Sprachmodell-Anbietern und in einer echten
+          Vorabversion (Beta). Mit echtem Google Drive und OneDrive, echten Sprachmodell-Anbietern und in einer echten
           Home-Assistant-Installation ist sie noch nicht erprobt. Starte im Schattenmodus und halte eine Sicherung.
 
           - App installieren: Repository https://github.com/teteroon/ablagebiber in Home Assistant hinzufügen

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+- Neue Ablage: OneDrive (`storage: onedrive`), für private Konten und für Firmenkonten. Noch nicht mit einem echten Konto erprobt.
+- Anmeldung im Panel unter „Werkzeuge“: Seite von Microsoft öffnen, Code eingeben, fertig. Du brauchst dafür eine eigene, kostenlose App-Registrierung bei Microsoft, die Schritte stehen in der Anleitung „Ablage einrichten“.
+- Word-, Excel- und PowerPoint-Dateien wandelt OneDrive in PDF um. Gelöschtes landet im Papierkorb von OneDrive.
+- Tags speichert die App bei OneDrive intern, in OneDrive selbst siehst du sie nicht.
+
 ## 1.1.1
 - „Sonstiges“: Eine Bestätigung geht nicht mehr verloren, wenn gleichzeitig ein neuer Versuch läuft. Wer das Tag „Prüfen“ von Hand entfernt, bestätigt damit auch hier.
 - Zusammengeführte oder umbenannte Absender kommen beim nächsten Ändern eines Dokuments nicht mehr zurück.

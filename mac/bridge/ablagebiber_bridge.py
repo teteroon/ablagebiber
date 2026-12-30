@@ -35,7 +35,7 @@ try:
 except ImportError:  # pragma: no cover
     _xattr = None
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 HOME = Path.home()
 ICLOUD = HOME / "Library/Mobile Documents/com~apple~CloudDocs"
 CONF_DIR = Path(os.environ.get("ABLAGEBIBER_BRIDGE_HOME", HOME / ".ablagebiber-bridge"))

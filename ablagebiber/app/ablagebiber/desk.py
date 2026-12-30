@@ -345,6 +345,7 @@ class Desk:
             add("Ablage", False, str(e)[:200], {
                 "local": "Prüfe local_inbox und local_archive. Beide müssen unter /share oder /media liegen.",
                 "google_drive": "Verbinde Google Drive weiter unten auf dieser Seite.",
+                "onedrive": "Verbinde OneDrive weiter unten auf dieser Seite.",
                 "mac_bridge": "Prüfe bridge_url und bridge_token und ob der Mac läuft."}[self.w.cfg.storage])
         t0 = time.monotonic()
         try:

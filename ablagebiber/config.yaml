@@ -1,5 +1,5 @@
 name: Ablagebiber
-version: "1.1.1"
+version: "1.2.0"
 slug: ablagebiber
 description: Sortiert Scans, PDFs und Fotos automatisch in deine Ablage (OCR lokal, Einordnung per Sprachmodell).
 url: https://github.com/teteroon/ablagebiber
@@ -35,6 +35,9 @@ options:
   local_archive: /share/ablagebiber/Unterlagen
   gdrive_inbox_folder: Ablagebiber/Eingang
   gdrive_archive_folder: Ablagebiber/Unterlagen
+  onedrive_tenant: consumers
+  onedrive_inbox_folder: Ablagebiber/Eingang
+  onedrive_archive_folder: Ablagebiber/Unterlagen
   llm_provider: mistral
   llm_model: mistral-small-latest
   llm_monthly_token_limit: 2000000
@@ -50,13 +53,17 @@ options:
   log_level: INFO
 schema:
   mode: list(shadow|live)
-  storage: list(local|google_drive|mac_bridge)
+  storage: list(local|google_drive|onedrive|mac_bridge)
   local_inbox: str
   local_archive: str
   gdrive_client_id: str?
   gdrive_client_secret: password?
   gdrive_inbox_folder: str
   gdrive_archive_folder: str
+  onedrive_client_id: str?
+  onedrive_tenant: str
+  onedrive_inbox_folder: str
+  onedrive_archive_folder: str
   bridge_url: url?
   bridge_token: password?
   llm_provider: list(mistral|openai|ollama)

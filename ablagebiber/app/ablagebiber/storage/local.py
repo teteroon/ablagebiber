@@ -251,4 +251,4 @@ class LocalStorage:
         return {"removed": removed}
 
     async def convert_office(self, root: str, path: str) -> bytes:
-        raise StorageError(415, "Office-Dateien brauchen Google Drive oder die Mac-Bridge")
+        raise StorageError(415, "Office-Dateien brauchen Google Drive, OneDrive oder die Mac-Bridge")
